@@ -554,6 +554,19 @@ function weekHTML(){
   h+='<div class="wcmp">'+rows.map(function(r){return '<span>'+r[0]+'</span><b>'+r[1]+'</b>';}).join('')+'</div>';
   return h+'<div class="tiny" style="margin-top:6px">やりくり費の支出だけを集計（固定費・特別費は入れていません）。目安＝今月のやりくり費÷今月の日数</div>';
 }
+/* 2026-11-30 10万円は貯蓄口座に置いたまま。引き落とし前に移す目安 */
+function furikaeHTML(){
+  var F=D&&D.振替目安;if(!F)return '';
+  var 期限=F.期限?F.期限+'の':'';
+  var top=F.移す>0
+    ?'<b style="color:var(--orange)">'+esc(期限)+'引き落とし前に、貯蓄口座から約 '+yen(F.移す)+' を個人口座へ</b>'
+    :'<b>今の個人口座で足ります</b>';
+  var rows=(F.内訳||[]).map(function(x){return '<span>'+esc(x.名前)+'<div class="tiny">'+(x.日?esc(x.日)+' ':'')+'引き落とし</div></span><b>'+yen(x.額)+'</b>';}).join('');
+  return '<div style="background:var(--fill);border-radius:10px;padding:10px 12px;margin:8px 0 4px;font-size:14px;line-height:1.5">'+top+
+    '<div class="tiny" style="margin-top:2px">これから引かれる '+yen(F.引かれる)+' ／ 個人口座 '+yen(D.実残高)+'</div>'+
+    (rows?'<details style="margin-top:4px"><summary class="tiny">内訳</summary><div class="wcmp" style="margin-top:4px">'+rows+'</div></details>':'')+
+    (F.移す>0?'<div class="tiny" style="margin-top:4px">移したら「貯蓄口座から個人口座へ移す」で記録してください</div>':'')+'</div>';
+}
 function bankHTML(){
   var S=D.貯蓄;
   var h=head('var(--blue)','¥','口座の残高');
@@ -564,6 +577,7 @@ function bankHTML(){
   }else{
     h+='<div><div class="k">貯蓄口座</div><div class="v" style="font-size:17px;color:var(--sub)">未入力</div></div></div>';
   }
+  h+=furikaeHTML();
   var more='';
   if(S&&S.確認日)more+='<div class="rs">貯蓄口座は '+esc(S.確認日)+' の残高＋出入りで計算</div>';
   if(D.特別待ち&&S&&S.残高!=null)more+='<div class="rs">補填待ち '+yen(D.特別待ち)+' を個人口座へ移すと、貯蓄口座は約 '+yen(S.残高-D.特別待ち)+'</div>';
@@ -1094,12 +1108,12 @@ function planNextHTML(){
   var mm=Number(X.開始月.slice(5))+'月';
   var row=function(r){return '<span>'+esc(r[0])+'<div class="tiny">'+esc(r[1])+'</div></span><b>'+yen(r[2])+'</b>';};
   var h=head('var(--purple)','P','ポケット','<span class="pill bg注意">'+esc(mm)+'から新しい予算</span>');
-  h+='<div class="rs">'+esc(mm)+'1日から、月初めにメイン口座へ入れる '+yen(X.合計)+' を、この形で分けます（今月は今までどおりです）</div>';
+  h+='<div class="rs">'+esc(mm)+'1日から、毎月 '+yen(X.合計)+' を、この形で分けます（お金は貯蓄口座に置いたまま、アプリの中で分けます）</div>';
   h+='<div class="wcmp" style="margin-top:8px">'+X.分類.map(row).join('')+'</div>';
   h+='<div class="rs" style="margin-top:8px"><b>ポケット</b>（使わない月は持ち越し）</div>';
   h+='<div class="wcmp">'+X.ポケット.map(row).join('')+'</div>';
   h+='<div class="tiny" style="margin-top:6px">'+esc(X.メモ)+'</div>';
-  return h+'<div class="tiny" style="margin-top:6px">'+esc(mm)+'1日に、貯蓄口座からメイン口座へ '+yen(X.合計)+' を移して「貯蓄口座から個人口座へ移す」で記録してください。貯金は新規貯蓄2万＋NISA2万で毎月4万円です</div>';
+  return h+'<div class="tiny" style="margin-top:6px">月初めにお金を移さなくて大丈夫です。カードの引き落とし前に、足りない分だけ貯蓄口座から個人口座へ移してください（目安は「口座の残高」に出ます）。貯金は新規貯蓄2万＋NISA2万で毎月4万円です</div>';
 }
 function pocketHTML(){
   var P=D&&D.ポケット,Y=D&&D.ポケット予定;
@@ -1109,9 +1123,9 @@ function pocketHTML(){
     var mm=Number(String(Y.開始月).slice(5))+'月';
     var tot=Y.固定費+Y.美容+Y.やりくり+Y.貯蓄;
     var h0=head('var(--purple)','P','ポケット','<span class="pill bg注意">'+esc(mm)+'から実装予定</span>');
-    h0+='<div class="rs">'+esc(mm)+'1日から、月初めにメイン口座へ入れる '+yen(tot)+' を、次のポケットに分けて数えます（今月は今までどおりです）</div>';
+    h0+='<div class="rs">'+esc(mm)+'1日から、毎月 '+yen(tot)+' を、次のポケットに分けて数えます（お金は貯蓄口座に置いたまま、アプリの中で分けます）</div>';
     h0+='<div class="wcmp" style="margin-top:8px"><span>やりくり（ふだんの支出）</span><b>'+yen(Y.やりくり)+'</b><span>固定費代</span><b>'+yen(Y.固定費)+'</b><span>美容院代（使わない月は持ち越し）</span><b>'+yen(Y.美容)+'</b><span>新規貯蓄（予算を超えたときはここから）</span><b>'+yen(Y.貯蓄)+'</b></div>';
-    return h0+'<div class="tiny" style="margin-top:6px">'+esc(mm)+'1日に、貯蓄口座からメイン口座へ '+yen(tot)+' を移して「貯蓄口座から個人口座へ移す」で記録してください</div>';
+    return h0+'<div class="tiny" style="margin-top:6px">月初めにお金を移さなくて大丈夫です。カードの引き落とし前に、足りない分だけ貯蓄口座から個人口座へ移してください（目安は「口座の残高」に出ます）</div>';
   }
   var h=head('var(--purple)','P','ポケット','今月 '+yen(P.予算));
   h+=pocketRow('やりくり',P.やりくり.超過?'<span class="up">'+yen(P.やりくり.超過)+' オーバー（新規貯蓄から）</span>':'使った '+yen(P.やりくり.使用)+' ／ '+yen(P.やりくり.枠),yen(P.やりくり.残り),P.やりくり.残り/Math.max(1,P.やりくり.枠),'var(--teal)');
@@ -1123,7 +1137,7 @@ function pocketHTML(){
     h+=pocketRow(x.名前,(x.使用?'今月使った '+yen(x.使用)+'・':'')+'毎月 '+yen(x.毎月)+' ずつたまる'+(x.不足?'・<span class="up">不足 '+yen(x.不足)+'（新規貯蓄から）</span>':''),yen(x.残高),x.残高/Math.max(1,x.毎月*6),積色[i%積色.length]);
   });
   if(D.カード待ち!=null)h+='<div class="wcmp" style="margin-top:6px"><span>カード支払い待ち<div class="tiny">まだ口座から引かれていないカード代</div></span><b>'+yen(D.カード待ち)+'</b></div>';
-  return h+'<div class="tiny" style="margin-top:6px">ポケットはアプリの中だけの区分けです（口座は1つのまま）。月末に余った、やりくりと固定費代は新規貯蓄に入ります。カテゴリを「税金」「記念日」「大型出費」「美容」にした支出は、そのポケットから払ったことになります</div>';
+  return h+'<div class="tiny" style="margin-top:6px">ポケットはアプリの中だけの区分けです。お金は貯蓄口座に置いたままで、カードの引き落とし前に足りない分だけ個人口座へ移します。月末に余った、やりくりと固定費代は新規貯蓄に入ります。カテゴリを「税金」「記念日」「大型出費」「美容」にした支出は、そのポケットから払ったことになります</div>';
 }
 function cardHTML(){
   var C=D&&D.カード;if(!C||!C.有効)return '';
