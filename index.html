@@ -1535,7 +1535,8 @@ function pocketHTML(){
   (P.積立||[]).forEach(function(x,i){
     h+=pocketRow(x.名前,(x.使用?'今月使った '+yen(x.使用)+'・':'')+'毎月 '+yen(x.毎月)+' ずつたまる'+(x.不足?'・<span class="up">不足 '+yen(x.不足)+'（新規貯蓄から）</span>':''),yen(x.残高),x.残高/Math.max(1,x.毎月*6),積色[i%積色.length]);
   });
-  if(D.カード待ち!=null)h+='<div class="wcmp" style="margin-top:6px"><span>'+esc(ledgerPeriod().month)+'のカード利用分<div class="tiny">'+esc(ledgerPeriod().next)+'以降の目安・未確定</div></span><b>'+yen(D.カード待ち)+'</b></div>';
+  const upcoming=upcomingBills();
+  if(upcoming)h+='<div class="wcmp" style="margin-top:6px"><span>'+esc(ledgerPeriod().next)+'以降のカード支払い<div class="tiny">未確定・カード別の内訳は上の欄へ</div></span><b>'+yen(upcoming.total)+'</b></div>';
   return h+'<div class="tiny" style="margin-top:6px">ポケットはアプリの中だけの区分けです。お金は貯蓄口座に置いたままで、カードの引き落とし前に足りない分だけ個人口座へ移します。月末に余った、やりくりと固定費代は新規貯蓄に入ります。カテゴリを「税金」「記念日」「大型出費」にした支出は新規貯蓄から、「美容」にした支出は美容院代から払ったことになります。税金の還付金は新規貯蓄に入ります</div>';
 }
 // 表示中の家計簿の月を基準に、引落済・予定・見込みを別々に集計する。
@@ -1570,37 +1571,87 @@ function billDetails(list,label,open){
   return '<details class="billDetails"'+(open?' open':'')+'><summary>'+esc(label)+'<span>'+list.length+'件</span></summary>'+
     list.map(r=>'<div class="billItem"><div>'+esc(r.name)+'<small>'+esc(r.date)+'</small>'+(r.previous&&r.previous!==r.amount?'<small>先月の利用記録 '+yen(r.previous)+'</small>':'')+'</div><b>'+yen(r.amount)+'</b></div>').join('')+'</details>';
 }
+function nextBillMonth(){
+  const [year,month]=ledgerPeriod().ym.split('-').map(Number);
+  return new Date(Date.UTC(year,month,1)).toISOString().slice(0,7);
+}
+function upcomingBills(){
+  const use=D.利用内訳;
+  if(!use)return null;
+  const plan=D.翌月Olive;
+  const valid=plan&&String(plan.日付).slice(0,7)===nextBillMonth()&&Number.isSafeInteger(plan.額)&&plan.額>=0;
+  const rows=[['olive','Olive'],['amazon','Amazon Mastercard'],['paypay','PayPayカード'],['view','ビューカード']].map(([key,name])=>{
+    const used=Number(use[key])||0;
+    const date=key==='olive'&&valid?plan.日付:'';
+    return {name,used,date,amount:date?plan.額:used};
+  });
+  return {rows,total:rows.reduce((a,x)=>a+x.amount,0),used:rows.reduce((a,x)=>a+x.used,0)};
+}
+function upcomingHTML(p){
+  const f=upcomingBills();
+  if(!f){
+    if(D.カード待ち==null)return '';
+    const b=billBreakdown();
+    return '<div class="billHint">'+esc(p.next)+'以降の利用分の目安 '+yen(D.カード待ち-b.dueSum-b.estimateSum)+'（内訳は再読み込み後に表示）</div>';
+  }
+  let h='<div class="billPane following"><div class="billLabel">'+esc(p.next)+'以降の支払いの目安</div>'+
+    '<div class="billTotal"><strong>'+yen(f.total)+'</strong><span>未確定</span></div>'+
+    '<div class="billHint" style="margin-bottom:8px">カード別の内訳</div>';
+  f.rows.forEach(r=>{
+    const source=r.date?(+r.date.slice(5,7))+'月'+(+r.date.slice(8))+'日予定・未確定':esc(p.month)+'利用分・請求月未確認';
+    h+='<div class="billItem"><div>'+esc(r.name)+'<small>'+source+'</small>'+
+       (r.date?'<small>'+esc(p.month)+'利用分 '+yen(r.used)+'</small>':'')+'</div><b>'+yen(r.amount)+'</b></div>';
+  });
+  h+='<div class="billHint">'+esc(p.month)+'の利用合計は'+yen(f.used)+'。'+
+    (f.rows[0].date?'Oliveだけカード会社の未確定額に置き換えて計算しています。':'締め日によって請求月や金額が変わります。')+'</div>';
+  return h+'<button class="billEdit" onclick="olivePlanEdit()">'+esc(p.next)+'のOlive予定額を'+(f.rows[0].date?'編集':'入力')+' <span aria-hidden="true">›</span></button></div>';
+}
+function olivePlanEdit(){
+  const p=ledgerPeriod(),ym=nextBillMonth(),r=upcomingBills().rows[0];
+  const last=new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5),0)).getUTCDate();
+  $('txBody').innerHTML='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+esc(p.next)+'のOlive</b><span class="sp"></span></div>'+
+    '<div class="scap">カード会社に表示された未確定額を記録します。今月の残高と支出は変わりません。空欄で保存すると利用額からの見積もりに戻ります。</div>'+
+    '<div class="group"><label class="row"><span class="lk">未確定額</span><input class="fin" id="planAmt" type="number" min="0" inputmode="numeric" value="'+(r.date?r.amount:'')+'" placeholder="金額"></label>'+
+    '<label class="row"><span class="lk">引き落とし予定日</span><input class="fin" id="planDate" type="date" min="'+ym+'-01" max="'+ym+'-'+last+'" value="'+esc(r.date||ym+'-26')+'"></label></div>'+
+    '<button class="primary" onclick="olivePlanSave()">未確定で保存する</button>';
+  openSheet('txSheet');
+}
+function olivePlanSave(){
+  const a=$('planAmt'),d=$('planDate'),v=a.value;
+  if(a.validity.badInput||(v!==''&&!/^[0-9]{1,12}$/.test(v))){alert('金額は0円以上の整数を入力してください');return;}
+  if(!d.value||!d.validity.valid||d.value.slice(0,7)!==nextBillMonth()){alert('翌月の引き落とし予定日を入力してください');return;}
+  closeSheet();
+  call('apiOlivePlan',[K,d.value,v],function(j){try{localStorage.setItem('kykd',j);}catch(e){}show(j);});
+}
 function cardHTML(){
-  if(!D||(!D.カード?.有効&&!D.カード別?.length))return '';
+  if(!D||(!D.カード?.有効&&!D.カード別?.length&&!D.利用内訳))return '';
   const b=billBreakdown(),p=b.period;
   const C=D.カード||{};
   let h='<div class="billHead"><b>カードの引き落とし</b><span>'+esc(p.full)+'</span></div>';
   if(b.due.length||b.estimate.length){
     h+='<div class="billPane future"><div class="billLabel">'+esc(p.month)+'にこれから引き落とし</div>';
     if(b.due.length)h+='<div class="billTotal"><span>確定分</span><strong>'+yen(b.dueSum)+'</strong></div>'+billDetails(b.due,'引き落とし予定',true);
-    if(b.estimate.length)h+='<div class="billTotal"><span>未確定の目安</span><strong>'+yen(b.estimateSum)+'</strong></div>'+billDetails(b.estimate,'先月の利用記録から推定',!b.due.length);
+    if(b.estimate.length)h+='<div class="billTotal"><span>未確定の目安</span><strong>'+yen(b.estimateSum)+'</strong></div>'+billDetails(b.estimate,'未確定の内訳',true);
     h+='</div>';
   }
   if(b.paid.length){
-    h+='<div class="billPane settled"><div class="billLabel"><span aria-hidden="true">✓</span> '+esc(p.month)+'に引き落とし済み</div>'+
-       '<div class="billTotal"><strong>'+yen(b.paidSum)+'</strong><span>口座残高に反映済み</span></div>'+
+    const provisional=C.仮&&C.引落済&&!C.確定;
+    h+='<div class="billPane settled"><div class="billLabel"><span aria-hidden="true">✓</span> '+esc(p.month)+(provisional?'の引き落とし（要確認）':'に引き落とし済み')+'</div>'+
+       '<div class="billTotal"><strong>'+yen(b.paidSum)+'</strong><span>'+(provisional?'Oliveは未確定額で計算':'口座残高に反映済み')+'</span></div>'+
        billDetails(b.paid,'カード別の内訳',false)+'</div>';
   }
   if(C.有効&&!C.引落済&&C.残高後!=null)h+='<div class="billHint">Oliveの引き落とし後の個人口座見込み '+yen(C.残高後)+'</div>';
+  if(C.仮&&!C.確定)h+='<div class="billHint">Oliveはカード会社の未確定額です。確定後は下の編集ボタンから実際の金額を入力してください。</div>';
   h+=billDetails(b.other,'別の月の日付がある記録・要確認',true);
-  if(D.カード待ち!=null){
-    h+='<div class="billPane following"><div class="billLabel">'+esc(p.next)+'以降の支払いの目安</div>'+
-       '<div class="billTotal"><strong>'+yen(D.カード待ち)+'</strong><span>未確定</span></div>'+
-       '<div class="billHint">'+esc(p.month)+'のカード利用記録です。締め日により実際の請求月や金額は変わります。</div></div>';
-  }
-  return h+'<button class="billEdit" onclick="cardSave()">'+esc(p.month)+'の引き落とし額・日付を編集 <span aria-hidden="true">›</span></button>';
+  h+='<button class="billEdit" onclick="cardSave()">'+esc(p.month)+'の引き落とし額・日付を編集 <span aria-hidden="true">›</span></button>';
+  return h+upcomingHTML(p);
 }
 function cardSave(){
   var C=D&&D.カード;var L=D.カード別||[],period=ledgerPeriod();
   var by={};L.forEach(function(x){by[x.種類]=x;});
   var rows=[['olive','三井住友カード（Olive）'],['amazon','Amazon Mastercard'],['paypay','PayPayカード'],['view','ビューカード']];
   var h='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+esc(period.full)+'の引き落とし</b><span class="sp"></span></div>';
-  h+='<div class="scap">口座から引かれる日が'+esc(period.month)+'のものだけ入力します。'+esc(period.next)+'分は月が替わってから入力してください。金額を空欄にすると見込みに戻ります。</div>';
+  h+='<div class="scap">口座から引かれる日が'+esc(period.month)+'のものだけ入力します。翌月のOlive予定額は青い欄で入力できます。金額を空欄にすると見込みに戻ります。</div>';
   rows.forEach(function(r){
     var x=by[r[0]]||{};var amt,dt;
     if(r[0]==='olive'){amt=C&&C.入力額!=null?C.入力額:'';dt=(C&&C.引落日)||'';}
