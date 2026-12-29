@@ -122,6 +122,15 @@ button:active{transform:scale(.97);opacity:.6}
 .aibtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--fill);border-radius:12px;padding:12px;color:var(--text);font-size:15px;font-weight:600;cursor:pointer}
 .aibtn:active{opacity:.6}
 input,select{font:inherit;font-size:17px;color:var(--text);background:transparent;border:none;outline:none;-webkit-appearance:none;appearance:none}
+.linkBox{background:color-mix(in srgb,var(--blue) 8%,var(--card));border-radius:12px;padding:12px;margin:6px 0;line-height:1.55}
+.linkBox .row{padding:4px 0}
+.linkBox .rs{color:var(--text);font-size:13px}
+.linkBox input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:20px;height:20px;accent-color:var(--blue)}
+.linkBox .fin{border-radius:7px;padding:8px;background:var(--card);min-width:0}
+.linkBox .txtbtn{font-size:14px}
+#linkWarning,#pendingText,#pendingHome{overflow-wrap:anywhere;font-weight:600;color:var(--text);font-size:14px}
+#linkWarning:not(:empty){border-left:3px solid var(--orange);padding-left:8px;margin-top:8px}
+#cashButton:disabled{opacity:.55}
 .fin{flex:1;text-align:right;min-width:0}
 .bin{width:100px;text-align:right;background:var(--fill);border-radius:8px;padding:6px 8px;font-size:16px;flex:none}
 .lk{width:84px;flex:none}
@@ -230,6 +239,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div class="note" id="note"></div>
 </div>
 <div class="card" id="bank"></div>
+<div class="card" id="transferPending" hidden><b>共有口座への振替を確認</b><div class="rs" id="pendingHome"></div><button class="ghost" id="resumeLink" onclick="openTransfer()">連携状況を確認する ›</button></div>
 <div class="card" id="cardbill" style="display:none"></div>
 <div class="card" id="pocket" style="display:none"></div>
 <div class="card" id="catHome" style="display:none"></div>
@@ -265,12 +275,19 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div id="fOut">
 <div class="list">
 <label class="row"><span class="lk">金額</span><input id="camt" class="fin" type="number" inputmode="numeric" placeholder="0"></label>
-<label class="row"><span class="lk">お店</span><input id="cname" class="fin" placeholder="お店の名前"></label>
+<label class="row"><span class="lk" id="storeLabel">お店</span><input id="cname" class="fin" placeholder="お店の名前"></label>
 <label class="row"><span class="lk">カテゴリ</span><select class="catPick" id="ccat"></select></label>
 <label class="row"><span class="lk">払い方</span><select id="cpay" onchange="paySave()"><option value="olive">Olive</option><option value="cash">財布（現金）</option><option value="amazon">Amazonカード</option><option value="paypay">PayPay</option><option value="view">ビューカード</option><option value="shared_save">共有口座へ（貯蓄から）</option><option value="shared">共有口座へ（個人から）</option></select></label>
 </div>
-<button class="primary" onclick="cash()">記録する</button>
-<div class="rs" style="margin:6px 4px 0">ここで記録した支出は、今月使えるお金からは引きますが、個人口座の残高からはすぐには引きません。Oliveを選んだ分は、26日のカード代の見込みに入ります。Oliveでメール通知が来た支払いは自動で記録されるので、入力しないでください（二重になります）。「夫婦共有口座へ移す」は、選んだ口座（貯蓄口座か個人口座）の残高だけ減らします（今月使えるお金は減りません）</div>
+<div class="linkBox" id="transferBox" hidden>
+<label class="row"><span class="grow"><b>共有やりくりにも入金を記録</b></span><input id="linkBoth" type="checkbox" checked onchange="transferUI()"></label>
+<div class="rs" id="linkDetails"></div>
+<label class="row" id="linkKeyRow"><span>共有の合言葉</span><input type="password" id="linkKey" class="fin" autocomplete="off" placeholder="今回のみ"></label>
+<div class="rs">両方の予算は変わりません。銀行で振替を済ませてから記録してください。</div>
+<div id="transferTools" hidden><div id="pendingText"></div><button class="txtbtn" onclick="dismissTransfer()">両方の明細を確認したので表示を消す</button></div>
+<div id="linkWarning" role="status"></div></div>
+<button class="primary" id="cashButton" onclick="cash()">記録する</button>
+<div class="rs" id="cashHelp" style="margin:6px 4px 0">ここで記録した支出は、今月使えるお金からは引きますが、個人口座の残高からはすぐには引きません。Oliveを選んだ分は、26日のカード代の見込みに入ります。Oliveでメール通知が来た支払いは自動で記録されるので、入力しないでください（二重になります）。「共有口座へ」を選ぶと、共有やりくりにも入金を記録できます。</div>
 </div>
 <div id="fIn" style="display:none">
 <div class="list">
@@ -395,7 +412,7 @@ function askKey(msg){closeSheet();$('main').style.display='none';$('login').styl
 function login(){K=$('pw').value.trim();if(!K)return;$('login').style.display='none';$('main').style.display='block';load();}
 function start(){
   $('date').textContent=new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
-  tab('home');payLoad();
+  tab('home');payLoad();transferUI();
   if(!K)K=saved();if(!K){askKey('');return;}load();
 }
 function load(){
@@ -627,6 +644,7 @@ function bankHTML(){
   }
   more+='<button class="txtbtn" onclick="setSave()">貯蓄口座の残高を入力</button>';
   var btns='<div style="display:flex;gap:18px;margin-top:6px;flex-wrap:wrap"><button class="txtbtn" onclick="balSave()">個人口座の残高を入力</button><button class="txtbtn" onclick="budSave()">今月の予算を入力</button><button class="txtbtn" onclick="trSave()">貯蓄口座から個人口座へ移す</button></div>';
+  btns+='<button class="ghost" onclick="openTransfer()">共有口座への振替を記録 ›</button>';
   return h+btns+'<details style="margin-top:8px"><summary class="rs" style="font-weight:600">くわしく</summary>'+more+'</details>';
 }
 
@@ -1105,8 +1123,178 @@ function fixAdd(){
   if(o.払い方==='口座振替'&&!o.引落日){alert('引落日を入れてください（1〜31 か 末）');return;}
   call('apiFixAdd',[K,o],function(j){['fname','famt','fday','fkey'].forEach(function(x){$(x).value='';});$('fint').value='1';show(j);alert('「'+o.項目+'」を固定費に登録しました');});
 }
+/* 共有口座への振替。個人側の確定後、共有アプリの「予算に加えない入金」を1回だけ依頼する。
+   どちらの合言葉も相手側へ渡さない。端末の復旧記録には金額・日付・処理状況のみを残す。 */
+const householdAPI="https://script.google.com/macros/s/AKfycbwomkqdkTHYXHHL0aWNmfkm8TTSIx-Idm8lSG09fNMV9DlONcfVILu8-yhx5RZWXQMrhg/exec";
+const handoffKey='kyk.transfer.v1';
+let linking=false;
+function linkedPay(){return ['shared_save','shared'].includes(payNow());}
+function savedHouseholdLogin(){try{return localStorage.getItem('yk')||'';}catch(e){return '';}}
+function transferDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());}
+function transferState(){
+  const value=localStorage.getItem(handoffKey);
+  if(!value)return null;
+  const x=JSON.parse(value);
+  if(!x||!/^[A-F0-9]{12}$/.test(x.id)||!Number.isSafeInteger(x.amount)||x.amount<1||
+     !['shared','shared_save'].includes(x.source)||!['debit','ready','credit'].includes(x.phase)||
+     !/^\d{4}-\d{2}-\d{2}$/.test(x.day))throw Error('未確認の記録を読み取れません。両方の明細をご確認ください。');
+  return x;
+}
+function setTransferState(x){
+  if(x)localStorage.setItem(handoffKey,JSON.stringify(x));
+  else localStorage.removeItem(handoffKey);
+  transferUI();
+}
+function transferUI(){
+  const on=linkedPay();
+  let pending=null;
+  try{pending=transferState();}catch(e){$('linkWarning').textContent='復旧記録を保存できません。端末のストレージをご確認ください。';}
+  if(pending||!on)$('linkBoth').checked=true;
+  const both=$('linkBoth').checked;
+  if(!on&&$('camt').readOnly){$('camt').value='';$('cname').value='';}
+  $('ccat').closest('label').style.display=on?'none':'';
+  $('storeLabel').textContent=on?'メモ':'お店';
+  $('cname').placeholder=on?'個人用・任意':'お店の名前';
+  $('transferBox').hidden=!on;
+  $('cashHelp').hidden=on;
+  $('linkKeyRow').style.display=on&&both&&(!savedHouseholdLogin()||$('linkKeyRow').dataset.retry)?'flex':'none';
+  $('linkDetails').textContent=both?'共有側には金額と照合番号だけを記録。メモは個人用です。':'共有側ですでに入金を記録した場合に使います。';
+  $('cashButton').textContent=on?(pending?'振替の状況を確認':both?'両方の家計簿に記録':'個人だけに記録'):'記録する';
+  $('cashButton').disabled=linking;
+  $('transferPending').hidden=!pending;
+  $('transferTools').hidden=!pending;
+  $('linkBoth').disabled=!!pending||linking;
+  if(pending){
+    const msg=pending.day+'　'+yen(pending.amount)+'　'+(pending.phase==='debit'?'個人側の出金を確認中':pending.phase==='ready'?'個人側は記録済み・共有側は未送信':'個人側は記録済み・共有側の入金を要確認')+'（'+pending.id+'）';
+    $('pendingText').textContent=msg;$('pendingHome').textContent=msg;
+    if(on)$('camt').value=pending.amount;
+  }
+  $('camt').readOnly=on&&!!pending;
+  $('cname').readOnly=on&&!!pending;
+  $('camt').disabled=linking;
+  $('cname').disabled=linking;
+  $('linkKey').disabled=linking;
+  $('cpay').disabled=linking;
+  $('resumeLink').disabled=linking;
+  if(!on||!both){$('linkKey').value='';$('linkWarning').textContent='';}
+}
+function openTransfer(){
+  if(linking)return;
+  tab('rec');seg(0);
+  let p;try{p=transferState();}catch(e){alert(e.message);return;}
+  $('cpay').value=p?p.source:'shared_save';
+  $('linkBoth').checked=true;paySave();
+  $('transferBox').scrollIntoView({block:'center'});
+  if(!p)$('camt').focus();
+}
+function transferDone(){
+  $('camt').value='';$('cname').value='';$('linkKey').value='';
+  $('linkWarning').textContent='';$('linkBoth').checked=true;
+  $('cpay').value='olive';payLoad();paySave();
+}
+function dismissTransfer(){
+  if(linking)return;
+  const p=transferState();if(!p)return;
+  yesNo('両方の明細を確認しましたか？','この端末の確認待ち表示だけを消します。出金や入金の追加・取り消しは行いません。',ok=>{
+    if(ok&&!linking&&transferState()?.id===p.id){setTransferState(null);transferDone();load();}
+  },'確認済み','戻る');
+}
+async function transferPost(api,fn,args,rid){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
+  try{
+    const res=await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({fn,args,rid}),signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!res.ok)throw Error('接続できませんでした。');
+    const result=await res.json();
+    if(!result||result.ok!==true){
+      if(fn==='apiData'&&api===householdAPI){
+        $('linkKeyRow').dataset.retry='1';
+        throw Error('共有やりくりの合言葉を確認してください。');
+      }
+      throw Error('処理の完了を確認できませんでした。');
+    }
+    return typeof result.data==='string'?JSON.parse(result.data):result.data;
+  }finally{clearTimeout(timer);}
+}
+function hasTransfer(d,x,personal){
+  const tag='［連携 '+x.id+'］';
+  const match=t=>Math.abs(Number(t.金額))===x.amount&&[t.メモ,t.店舗,t.内容].some(s=>String(s||'').includes(tag));
+  if(personal&&x.source==='shared_save'&&(d.貯蓄?.最近||[]).some(t=>t.種類==='出金'&&match(t)))return true;
+  return (d.取引||[]).some(t=>match(t)&&(personal?Number(t.金額)>0:Number(t.金額)<0));
+}
+function refreshPersonal(d){
+  if(!Array.isArray(d?.取引)||!Array.isArray(d?.cats))throw Error('個人側を再読み込みして確認してください。');
+  const json=JSON.stringify(d);
+  try{localStorage.setItem('kykd',json);}catch(e){}
+  try{show(json);}catch(e){throw Error('個人側の表示を更新できませんでした。再読み込みして連携状況をご確認ください。');}
+}
+function transferID(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+async function transferRun(){
+  if(linking)return;
+  linking=true;transferUI();busy(true);
+  const warning=$('linkWarning');warning.textContent='';
+  try{
+    let x=transferState();
+    const sk=$('linkKey').value.trim()||savedHouseholdLogin();
+    $('linkKey').value='';
+    if(!K||!D)throw Error('個人側の読み込み完了後にもう一度お試しください。');
+    if(!sk)throw Error('共有やりくりの合言葉を入力してください。');
+    const entered={amount:Number($('camt').value),source:payNow(),note:$('cname').value.trim()};
+    const household=await transferPost(householdAPI,'apiData',[sk],transferID());
+    if(!Array.isArray(household?.取引))throw Error('共有側の明細が取得できませんでした。');
+    const today=transferDay();
+    if(!x&&D.ym&&household.ym&&String(D.ym)!==String(household.ym))throw Error('両アプリの表示月が違います。再読み込みしてください。');
+    if(x&&x.day!==today&&x.phase!=='credit')throw Error('日付が変わりました。両方の明細を照合し、不足分だけ手動で記録してください。');
+    if(!x){
+      const {amount,source,note}=entered;
+      if(!linkedPay()||!Number.isSafeInteger(amount)||amount<=0)throw Error('金額を1円以上の整数で入力してください。');
+      const same=household.取引.some(t=>Number(t.金額)===-amount);
+      const from=source==='shared_save'?'貯蓄口座':'個人口座';
+      const prompt=(same?'今月、共有側に同額の入金があります。別の振替の場合だけ続けてください。\n\n':'')+
+        from+'から '+yen(amount)+' を出金し、共有口座に入金として記録します。\n銀行の送金は行いません。';
+      if(!window.confirm(prompt))return;
+      if(transferState()||today!==transferDay())throw Error('記録状況が変わりました。もう一度ご確認ください。');
+      x={id:transferID(),day:today,amount,source,phase:'debit'};
+      setTransferState(x);
+      const tag='［連携 '+x.id+'］';
+      const data=await transferPost(API,'apiCash',[K,String(amount),tag+' '+(note||'共有口座へ移動'),'未分類',source],'ky'+x.id);
+      if(!Array.isArray(data?.取引))throw Error('個人側の出金を確認してください。');
+      x.phase='ready';setTransferState(x);refreshPersonal(data);
+    }else if(x.phase==='debit'){
+      const data=await transferPost(API,'apiData',[K],transferID());
+      if(!hasTransfer(data,x,true))throw Error('個人側の出金を確認できません。自動で再登録しません。両方の明細を確認してください。');
+      x.phase='ready';setTransferState(x);refreshPersonal(data);
+    }
+    if(!hasTransfer(household,x,false)){
+      if(x.phase==='credit')throw Error('共有側の入金を確認できません。再送せず、共有アプリで照合番号を確認してください。');
+      if(x.day!==transferDay())throw Error('日付が変わりました。共有側を手動で確認してください。');
+      x.phase='credit';setTransferState(x);
+      const income='個人口座から移動［連携 '+x.id+'］';
+      const result=await transferPost(householdAPI,'apiIncome',[sk,'共有',String(x.amount),income,false],'yk'+x.id);
+      if(!hasTransfer(result,x,false)){
+        const check=await transferPost(householdAPI,'apiData',[sk],transferID());
+        if(!hasTransfer(check,x,false))throw Error('共有側の入金結果を確認してください。再送はしていません。');
+      }
+    }
+    try{localStorage.removeItem('ykd');localStorage.removeItem('yktr');}catch(e){}
+    setTransferState(null);transferDone();
+    alert(yen(x.amount)+' を個人の出金と共有の入金に記録しました。');
+  }catch(e){
+    let pending=false;try{pending=!!transferState();}catch(ignore){}
+    warning.textContent=(e.name==='AbortError'||e instanceof TypeError?'通信を確認してください。':e.message)+(pending?' 確認待ちの間は再入力しないでください。':'');
+  }finally{busy(false);linking=false;transferUI();}
+}
+function requestTransfer(){
+  if(linking)return;
+  if(!$('camt').readOnly&&(!Number.isSafeInteger(Number($('camt').value))||Number($('camt').value)<=0)){alert('金額を1円以上の整数で入力してください。');return;}
+  const run=()=>navigator.locks?navigator.locks.request('kyk.sync',{ifAvailable:true},lock=>lock?transferRun():alert('別の画面で連携中です。')):transferRun();
+  run();
+}
+
 function payNow(){var e=$('cpay');return e?e.value:'cash';}
-function paySave(){var v=$('cpay').value;var sh=v.indexOf('shared')===0;$('cname').placeholder=sh?'メモ（空でもOK）':'お店の名前';if(sh)return;try{localStorage.setItem('kykpay',v);}catch(x){}}
+function paySave(){transferUI();var v=payNow();if(linkedPay())return;try{localStorage.setItem('kykpay',v);}catch(x){}}
 function payLoad(){try{var v=localStorage.getItem('kykpay');if(v&&$('cpay'))$('cpay').value=v;}catch(x){}}
 function payName(t){
   var id=String(t.id||'');
@@ -1121,9 +1309,13 @@ function payName(t){
 }
 function cash(){
   var a=$('camt').value,n=$('cname').value;
-  var sh=payNow().indexOf('shared')===0,fromSave=payNow()==='shared_save';
+  var sh=linkedPay(),fromSave=payNow()==='shared_save';
+  if(linking)return;
+  if(sh&&$('linkBoth').checked){requestTransfer();return;}
+  if(sh&&(!Number.isSafeInteger(+a)||+a<=0)){alert('金額を1円以上の整数で入力してください。');return;}
+  if(sh&&!window.confirm('個人側だけに '+yen(+a)+' の出金を記録します。共有側に入金を追加しません。'))return;
   if(!a||(!n&&!sh)){alert('金額とお店を入れてください');return;}
-  call('apiCash',[K,a,n,$('ccat').value,payNow()],function(j){$('camt').value='';$('cname').value='';if(sh){$('cpay').value='olive';payLoad();paySave();}show(j);if(sh)alert('夫婦共有口座へ移した分を、'+(fromSave?'貯蓄口座':'個人口座')+'の残高から引きました');});
+  call('apiCash',[K,a,n,sh?'未分類':$('ccat').value,payNow()],function(j){$('camt').value='';$('cname').value='';if(sh)transferDone();show(j);if(sh)alert('夫婦共有口座へ移した分を、'+(fromSave?'貯蓄口座':'個人口座')+'の残高から引きました');});
 }
 function accChg(){$('iaddw').style.display=$('iacc').value==='共有'?'':'none';}
 function income(){
