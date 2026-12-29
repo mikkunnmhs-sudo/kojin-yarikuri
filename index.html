@@ -94,7 +94,46 @@ h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.02em}
 .row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
 .list .row{padding-left:0;padding-right:0}
 .list .row+.row::before{left:0}
-.ins .row{align-items:flex-start}
+.billHead,.billTotal,.billItem,.insTop,.insActions,.insPages,.billDetails summary,.billEdit{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.billHead{margin-bottom:12px;font-size:18px;letter-spacing:-.02em}
+.billHead span,.billHint,.billItem small,.insBody,.insPages span,.insBack{color:var(--secondary);font-size:13px;font-weight:400;letter-spacing:0;line-height:1.55}
+#cardbill,#ins{--secondary:#545861;--paid:#136748;--due:#98450b;--next:#1a58a9;--accent:#1259b2;--weak:#f2f4f8;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){#cardbill,#ins{--secondary:#c3c5cc;--paid:#64dfad;--due:#ffb36a;--next:#87bcff;--accent:#87bcff;--weak:#2b2c30}}
+.billPane,.insItem{border-radius:13px;padding:13px;margin:9px 0;background:var(--weak);background:color-mix(in srgb,var(--ink) 8%,var(--card))}
+.future,.insItem.check{--ink:var(--due)}
+.settled,.insItem.good{--ink:var(--paid)}
+.following,.insItem.trend{--ink:var(--next)}
+.billLabel,.insTop span{color:var(--ink);font-weight:700;font-size:14px}
+.billTotal{margin-top:5px;flex-wrap:wrap;align-items:baseline}
+.billTotal strong{font-size:25px;letter-spacing:-.035em;line-height:1.15}
+.billTotal span,.billDetails summary span{font-size:12px;font-weight:600;color:var(--ink)}
+.billHint{margin-top:6px}
+.billItem{border-top:1px solid var(--sep);padding:9px 0;font-size:14px}
+.billItem small{display:block}
+.billItem b{white-space:nowrap}
+.billDetails summary{font-size:14px;justify-content:flex-start;list-style:none;padding:10px 0 4px}
+.billDetails summary::-webkit-details-marker{display:none}
+.billDetails summary:before{content:"›";font-size:20px;line-height:1;color:var(--ink)}
+.billDetails[open] summary:before{transform:rotate(90deg)}
+.billDetails summary span{margin-left:auto}
+.billEdit{width:100%;font-size:15px;font-weight:600;min-height:42px;color:var(--accent);text-align:left}
+.billEdit span{font-size:23px}
+.insFilters{display:flex;gap:3px;border-radius:10px;padding:3px;background:var(--weak)}
+.insFilters button{flex:1 1 auto;min-width:0;min-height:36px;font-size:13px;padding:4px 2px;border-radius:8px;color:var(--secondary);font-weight:600}
+.insFilters button[aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 4px #0002}
+.insFilters button:disabled{opacity:.5}
+.insItem{padding-bottom:4px}
+.insTop{flex-wrap:wrap;align-items:baseline;color:var(--ink)}
+.insTop span{font-size:13px}
+.insTop b{font-size:21px;letter-spacing:-.025em}
+.insTitle{font-size:16px;font-weight:700;margin:5px 0 2px}
+.insActions button,.insPages button,.insBack{min-height:38px;font-size:14px;font-weight:600;color:var(--accent)}
+.insActions .insSeen{color:var(--secondary);font-weight:500;margin-left:auto;font-size:13px}
+.insBack{font-weight:400;font-size:13px;color:var(--secondary)}
+.insPages{border-top:1px solid var(--sep);padding-top:3px}
+.insPages button{min-width:60px}
+@media(max-width:355px){.insFilters button{font-size:12px}.insTop b{font-size:19px}.billHead{font-size:16px}.billHead span{font-size:12px}}
+
 .dot{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px}
 .tap{cursor:pointer;transition:background .15s}
 .tap:active{background:var(--fill)}
@@ -241,6 +280,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div class="card" id="bank"></div>
 <div class="card" id="transferPending" hidden><b>共有口座への振替を確認</b><div class="rs" id="pendingHome"></div><button class="ghost" id="resumeLink" onclick="openTransfer()">連携状況を確認する ›</button></div>
 <div class="card" id="cardbill" style="display:none"></div>
+<div class="card" id="ins"></div>
 <div class="card" id="pocket" style="display:none"></div>
 <div class="card" id="catHome" style="display:none"></div>
 <div class="card" id="aiHome"><div class="chead"><span class="ico aigrad">✦</span><span class="ct">AIにまかせる</span></div><div class="aibtns">
@@ -248,7 +288,6 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <button class="aibtn" onclick="tab('ask')"><span class="ico" style="background:var(--purple)">？</span>これ買っていい？と相談する</button>
 <button class="aibtn" onclick="tab('rep');setTimeout(function(){var e=$('budStatus');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},80)"><span class="ico" style="background:var(--orange)">▦</span>予算をAIと見直す</button>
 </div></div>
-<div class="card" id="ins"></div>
 <div class="card" id="tip"></div>
 <details class="more"><summary>くわしく見る（着地予想・ノーマネーデー・今週・円グラフ）<span class="chev">›</span></summary>
 <div class="card"><div class="k">月末の着地予想</div><div class="v" id="land">--</div><div class="rs" id="landSub"></div></div>
@@ -504,33 +543,160 @@ function tipHTML(){
 }
 function advice(){call('apiAdvice',[K],show);}
 function insKey(x){return String(x.題)+'|'+String(x.文);}
-function insHidden(){try{return JSON.parse(localStorage.getItem('kykins')||'[]');}catch(e){return [];}}
+function insHidden(){try{const a=JSON.parse(localStorage.getItem('kykins')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function insSetHidden(a){try{localStorage.setItem('kykins',JSON.stringify(a.slice(-100)));}catch(e){}}
-function insHTML(){
-  var all=D.気づき||[],hid=insHidden();
-  var L=[],n=0;
-  all.forEach(function(x,i){if(hid.indexOf(insKey(x))<0)L.push(i);else n++;});
-  var h=head('var(--orange)','!','気づき',L.length?L.length+'件':'');
-  var back=n?'<button class="txtbtn" onclick="insRestore()">確認済みの気づきを戻す（'+n+'件）</button>':'';
-  if(!L.length)return h+'<div class="rs">'+(n?'すべて確認済みです':'今のところ気になる点はありません')+'</div>'+back;
-  h+='<div class="list ins">';
-  L.forEach(function(i){
-    var x=all[i];
-    var on=x.タブ?' tap" onclick="tab(\''+x.タブ+'\')"':'"';
-    h+='<div class="row'+on+'><span class="dot" style="background:'+(COL[x.色]||'var(--sub)')+'"></span><div class="grow"><div class="rt2">'+esc(x.題)+'</div><div class="rs">'+esc(x.文)+'</div></div>'+
-      '<button class="xbtn" aria-label="確認したので消す" onclick="event.stopPropagation();insDone('+i+')">✕</button></div>';
+let insightFilter='おすすめ',insightPage=0,insightRows=[];
+function insightList(){
+  const rows=[],period=ledgerPeriod(),prefix=period.ym+'|';
+  function add(group,label,title,value,body,action,key,legacy){
+    rows.push({group,label,title,value,body,action,key:legacy||prefix+key+'|'+value+'|'+body});
+  }
+  const all=D.取引||[],life=all.filter(t=>t.区分==='やりくり'&&Number(t.金額)>0);
+  const cats=(D.集計?.カテゴリ||[]).filter(c=>c.名前);
+  const used={},goals={};
+  cats.forEach(c=>{used[c.名前]=Number(c.今月)||0;});
+  const M=D.目安||{};
+  Object.keys(M).forEach(k=>{
+    if(!(Number(M[k])>0))return;
+    const group=!catSplit(k).小;
+    const amount=group?cats.filter(c=>catSplit(c.名前).大===k).reduce((s,c)=>s+(+c.今月||0),0):used[k]||0;
+    goals[k]={amount,limit:+M[k],group};
   });
-  return h+'</div>'+back;
+  const label=n=>String(n).replaceAll('/',' › ');
+  const category=n=>({cat:n,group:!catSplit(n).小});
+  const check='要確認',trend='傾向',good='よかった点';
+  // 元の注意情報を保持。数値で説明できるメッセージは比較しやすい形に整える。
+  const source=D.気づき||[];
+  const covered=new Set();
+  source.forEach(x=>{
+    let title=String(x.題||''),body=String(x.文||''),tag='お知らせ',value='',group=check;
+    let action=['home','rec','ask','rep'].includes(x.タブ)?{tab:x.タブ}:null;
+    const over=title.match(/^(.+)が目安を([\d,]+円)オーバー/);
+    const change=title.match(/^(.+)が先月より([\d,]+円)(多い|少ない)/);
+    const forecast=title.match(/月末に([\d,]+円)足りません/);
+    const duplicates=title.match(/同じ支払いが(\d+)回/);
+    if(over){
+      const k=over[1],g=goals[k];tag='予算';title=label(k)+'の目安を超過';value=over[2];action=category(k);
+      if(g&&g.amount-g.limit===Number(value.replace(/[^\d]/g,'')))body='目安 '+yen(g.limit)+' に対して、'+period.month+'は '+yen(g.amount)+' 使用。';
+    }else if(change){
+      const k=change[1];covered.add(k);tag='先月同期比';group=change[3]==='少ない'?good:trend;
+      title=label(k)+'の支出';value=(group===good?'−':'+')+change[2];action=category(k);
+    }else if(forecast){
+      tag='月末予測';title='今のペースでの予算超過見込み';value=forecast[1];
+      body=D.予測?.平均>0?'1日平均 '+yen(D.予測.平均)+' のペースが月末まで続いた場合の予測です。':'今月の支出ペースをもとにした予測です。';action={id:'land'};
+    }else if(duplicates){
+      tag='重複候補';title='同じ金額の支払い';value=duplicates[1]+'件';action={tab:'rec'};
+      body=body.split('。')[0]+'。別々の利用なら修正は不要です。';
+    }else if(/未確定のお店/.test(title)){
+      tag='明細';value=(title.match(/\d+件/)||[''])[0];title='お店の名前が未確定';action={tab:'rec'};
+      body='店名を確認するときは「記録」を開いてください。';
+    }else if(x.色==='green'){group=good;tag='振り返り';}
+    else if(x.色==='blue'||x.色==='purple'){group=trend;tag='振り返り';}
+    add(group,tag,title,value,body,action,'',insKey(x));
+  });
+  if(used['未分類']>0)add(check,'分類','使い道が未分類',yen(used['未分類']),'今月のやりくり費に含まれています。分かる分だけ分類できます。',category('未分類'),'uncat');
+  if(D.集計?.先月あり){
+    const changes=cats.filter(c=>!covered.has(c.名前)&&c.差&&Number.isFinite(+c.差)&&+c.今月>=0&&+c.今月-Number(c.差)>=0&&c.名前!=='未分類');
+    for(const sign of [-1,1]){
+      const c=changes.filter(c=>+c.差*sign>0).sort((a,b)=>Math.abs(+b.差)-Math.abs(+a.差))[0];
+      if(c)add(sign===1?trend:good,'先月同期比',label(c.名前)+'の支出',(sign===1?'+':'−')+yen(Math.abs(c.差)),'先月の同じ時期 '+yen(c.今月-c.差)+' → 今月 '+yen(+c.今月),category(c.名前),'change'+c.名前);
+    }
+  }
+  const within=Object.entries(goals).filter(([n,g])=>n!=='未分類'&&g.amount>0&&g.limit>g.amount).sort((a,b)=>(b[1].limit-b[1].amount)-(a[1].limit-a[1].amount))[0];
+  if(within){const [n,g]=within;add(good,'予算内',label(n)+'の目安まで','あと '+yen(g.limit-g.amount),yen(g.limit)+' のうち '+yen(g.amount)+' を使用。'+Math.round(100*g.amount/g.limit)+'%です。',category(n),'within'+n);}
+  const nm=D.お金なし;
+  if(nm?.達成>0)add(good,'ノーマネーデー',period.month+'にやりくり費を使わなかった日',nm.達成+'日','昨日までの集計です。固定費と特別費は含みません。',{id:'nomoney'},'nm');
+  const week=D.今週;
+  if(week&&week.目安今日まで>0&&week.使った>=0){
+    const diff=week.使った-week.目安今日まで;
+    add(diff<=0?good:trend,'今週のペース','今日までの目安'+(diff<=0?'に対する余裕':'を超えた額'),yen(Math.abs(diff)),'月曜から今日まで '+yen(week.使った)+' ／ 目安 '+yen(week.目安今日まで),{id:'week'},'week'+week.期間);
+  }
+  const pocket=D.ポケット?.貯蓄;
+  if(pocket?.今月>0)add(good,'新規貯蓄',period.month+'の貯蓄の増加額','+'+yen(pocket.今月),pocket.取り崩し?'不足分 '+yen(pocket.取り崩し)+' を補った後の金額です。':'現在のポケットの集計です。',{id:'pocket'},'pocket');
+  if(D.特別待ち>0)add(check,'特別費','補填待ちの合計',yen(D.特別待ち),'先月分も含みます。すでに資金を移した場合は二重に振り替えないでください。',{id:'special',tab:'rec'},'pending');
+  const b=billBreakdown();
+  if(b.dueSum>0)add(check,'カード',period.month+'の引き落とし予定',yen(b.dueSum),'日付と金額が確定した未払い分の合計です。',{id:'cardbill'},'due');
+  const days=(Array.isArray(nm?.日別)?nm.日別:[]).slice(0,Math.max(0,(+nm?.今日||0)-1)).map(Number);
+  if(days.length>=7&&days.every(Number.isFinite)){
+    const past=days.slice(-7),sum=past.reduce((s,v)=>s+v,0);
+    add(trend,'直近7日間','やりくり費の1日平均',yen(sum/7),'昨日までの7日間で '+yen(sum)+'。使わなかった日は '+past.filter(v=>v===0).length+'日です。',{id:'nomoney'},'avg');
+    const peak=Math.max(...days);
+    if(peak>0)add(trend,'日別',period.month+'でやりくり費が最も多い日',yen(peak),period.month+(days.indexOf(peak)+1)+'日の合計です。昨日までの記録を比較しています。',{id:'nomoney'},'peak');
+    let streak=0,best=0;
+    days.forEach(v=>{streak=v===0?streak+1:0;best=Math.max(best,streak);});
+    if(best>=2)add(good,'連続記録','やりくり費を使わなかった最長記録',best+'日連続',period.month+'の昨日までの記録です。',{id:'nomoney'},'streak');
+  }
+  if(life.length){
+    const small=life.filter(x=>+x.金額<=500);
+    if(small.length>=3)add(trend,'少額の支出','500円以下の買い物 '+small.length+'件',yen(small.reduce((s,x)=>s+(+x.金額),0)),'記録一覧のやりくり費から集計。1件平均 '+yen(small.reduce((s,x)=>s+(+x.金額),0)/small.length)+'。',{tab:'rec'},'small');
+    const counts=new Map();
+    life.forEach(t=>{if(!t.カテゴリ||t.カテゴリ==='未分類')return;const v=counts.get(t.カテゴリ)||{n:0,sum:0};v.n++;v.sum+=+t.金額;counts.set(t.カテゴリ,v);});
+    const top=Array.from(counts).sort((a,b)=>b[1].n-a[1].n)[0];
+    if(top&&top[1].n>1)add(trend,'利用回数',label(top[0])+'の支払い',top[1].n+'件','記録一覧では合計 '+yen(top[1].sum)+'、1件平均 '+yen(top[1].sum/top[1].n)+'。',category(top[0]),'count'+top[0]);
+  }
+  return rows;
+}
+const insightTabs=['おすすめ','要確認','傾向','よかった点'];
+function insHTML(){
+  const hidden=insHidden(),all=insightList();
+  let visible=all.filter(x=>!hidden.includes(x.key));
+  const seen=all.length-visible.length;
+  const day=Math.floor((Date.now()+32400000)/86400000);
+  const groups=insightTabs.slice(1).map(g=>visible.filter(x=>x.group===g));
+  if(insightFilter!=='おすすめ'&&!visible.some(x=>x.group===insightFilter))insightFilter='おすすめ';
+  if(insightFilter==='おすすめ'){
+    // 確認を先頭に、各グループのおすすめを日ごとに入れ替える。
+    const lanes=groups.map((g,i)=>{const offset=g.length?day%g.length:0;return g.slice(offset).concat(g.slice(0,offset));});
+    visible=[];
+    for(let n=0;n<Math.max(...lanes.map(g=>g.length));n++)lanes.forEach(g=>{if(g[n])visible.push(g[n]);});
+  }else visible=visible.filter(x=>x.group===insightFilter);
+  const pages=Math.ceil(visible.length/3);
+  if(insightPage>=pages)insightPage=0;
+  insightRows=visible.slice(insightPage*3,insightPage*3+3);
+  let h='<div class="billHead"><b>気づき</b><span>'+esc(ledgerPeriod().month)+'の記録から</span></div>';
+  if(visible.length){
+    h+='<div class="insFilters" aria-label="気づきの種類">'+insightTabs.map((g,i)=>'<button aria-pressed="'+(g===insightFilter)+'" onclick="insSelect('+i+')" '+(i&&!groups[i-1].length?'disabled':'')+'>'+g+'</button>').join('')+'</div>';
+    h+='<div aria-live="polite">'+insightRows.map((x,i)=>{
+      const cls=['','check','trend','good'][insightTabs.indexOf(x.group)];
+      const action=x.action;
+      const link=action?.cat?'明細を見る':action?.id?'詳しく見る':action?.tab==='rec'?'記録を見る':action?.tab==='rep'?'レポートへ':action?.tab==='ask'?'相談する':'';
+      return '<article class="insItem '+cls+'"><div class="insTop"><span>'+esc(x.label)+'</span><b>'+esc(x.value)+'</b></div>'+
+        '<div class="insTitle">'+esc(x.title)+'</div><div class="insBody">'+esc(x.body)+'</div>'+
+        '<div class="insActions">'+(link?'<button onclick="insOpen('+i+')">'+link+' ›</button>':'')+
+        '<button class="insSeen" onclick="insDone('+i+')" aria-label="'+esc(x.title)+'を確認済みにする">✓ 確認済み</button></div></article>';
+    }).join('')+'</div>';
+    if(pages>1)h+='<div class="insPages"><button onclick="insMove(-1)" aria-label="前の気づき">‹ 前へ</button><span>'+ (insightPage+1)+' / '+pages+'</span><button onclick="insMove(1)" aria-label="次の気づき">次へ ›</button></div>';
+  }else h+='<div class="rs">'+(seen?'すべて確認済みです。':'記録が増えると、ここに気づきが表示されます。')+'</div>';
+  return h+(seen?'<button class="insBack" onclick="insRestore()">確認済みを戻す（'+seen+'件）</button>':'');
+}
+function redrawInsights(){
+  const box=$('ins');box.innerHTML=insHTML();
+  if(box.getBoundingClientRect().top<0)box.scrollIntoView({block:'start'});
+}
+function insSelect(i){insightFilter=insightTabs[i];insightPage=0;redrawInsights();}
+function insMove(n){
+  const count=insightList().filter(x=>!insHidden().includes(x.key)&&(insightFilter==='おすすめ'||insightFilter===x.group)).length;
+  const pages=Math.ceil(count/3)||1;insightPage=(insightPage+n+pages)%pages;redrawInsights();
+}
+function insOpen(i){
+  const action=insightRows[i]?.action;if(!action)return;
+  if(action.cat){openCategory(action.cat,action.group);return;}
+  if(action.tab)tab(action.tab);
+  const target=action.id?$(action.id):action.tab==='rec'?$('list'):null;
+  if(target){
+    const details=target.closest('details');if(details)details.open=true;
+    requestAnimationFrame(()=>target.scrollIntoView({block:'center'}));
+  }
 }
 function insDone(i){
-  var x=(D.気づき||[])[i];if(!x)return;
-  var hid=insHidden(),k=insKey(x);if(hid.indexOf(k)<0)hid.push(k);
-  insSetHidden(hid);$('ins').innerHTML=insHTML();
+  const k=insightRows[i]?.key;if(!k)return;
+  const hidden=insHidden();if(!hidden.includes(k))hidden.push(k);
+  insSetHidden(hidden);redrawInsights();
 }
 function insRestore(){
-  var now=(D.気づき||[]).map(insKey);
-  insSetHidden(insHidden().filter(function(k){return now.indexOf(k)<0;}));
-  $('ins').innerHTML=insHTML();
+  const now=insightList().map(x=>x.key);
+  insSetHidden(insHidden().filter(k=>!now.includes(k)));
+  insightPage=0;redrawInsights();
 }
 var WEEKOFF=0,WEEKS={};
 function weekNav(d){
@@ -615,10 +781,10 @@ function furikaeHTML(){
   var 期限=F.期限?F.期限+'の':'';
   var top=F.移す>0
     ?'<b style="color:var(--orange)">'+esc(期限)+'引き落とし前に、貯蓄口座から約 '+yen(F.移す)+' を個人口座へ</b>'
-    :'<b>今の個人口座で足ります</b>';
+    :'<b>'+esc(ledgerPeriod().month)+(F.引かれる>0?'の予定分は今の残高で足ります':'の引き落とし予定は残っていません')+'</b>';
   var rows=(F.内訳||[]).map(function(x){return '<span>'+esc(x.名前)+'<div class="tiny">'+(x.日?esc(x.日)+' ':'')+'引き落とし</div></span><b>'+yen(x.額)+'</b>';}).join('');
   return '<div style="background:var(--fill);border-radius:10px;padding:10px 12px;margin:8px 0 4px;font-size:14px;line-height:1.5">'+top+
-    '<div class="tiny" style="margin-top:2px">これから引かれる '+yen(F.引かれる)+' ／ 個人口座 '+yen(D.実残高)+'</div>'+
+    '<div class="tiny" style="margin-top:2px">'+esc(ledgerPeriod().month)+'の残りの予定 '+yen(F.引かれる)+' ／ 個人口座 '+yen(D.実残高)+'</div>'+
     (rows?'<details style="margin-top:4px"><summary class="tiny">内訳</summary><div class="wcmp" style="margin-top:4px">'+rows+'</div></details>':'')+
     (F.移す>0?'<div class="tiny" style="margin-top:4px">移したら「貯蓄口座から個人口座へ移す」で記録してください</div>':'')+'</div>';
 }
@@ -705,7 +871,7 @@ function catHomeHTML(){
 function mailHTML(s){
   var g=D.信号||'注意',col={順調:'var(--green)',注意:'var(--orange)',ピンチ:'var(--red)'}[g]||'var(--text)';
   var C=D.カード,cl='';
-  if(C&&C.有効&&!C.引落済)cl='<div class="rs" style="margin-top:4px">'+esc(C.日表示)+' のカード引き落とし <b style="color:var(--text)">'+yen(C.額)+'</b>（'+(C.確定?'確定':'見込み')+'）'+(C.残高後!=null?'　引き落とし後 <b style="color:'+(C.残高後<0?'var(--red)':'var(--text)')+'">'+yen(C.残高後)+'</b>':'')+'</div>';
+  if(C&&C.有効&&!C.引落済)cl='<div class="rs" style="margin-top:4px">'+esc(C.日表示)+' のOlive引き落とし <b style="color:var(--text)">'+yen(C.額)+'</b>（'+(C.確定?'確定':'見込み')+'）'+(C.残高後!=null?'　引き落とし後 <b style="color:'+(C.残高後<0?'var(--red)':'var(--text)')+'">'+yen(C.残高後)+'</b>':'')+'</div>';
   var h='<div style="border:1px solid var(--sep);border-radius:12px;padding:12px 14px;margin:10px 0">'+
     '<div class="k">口座の残高</div><div style="font-size:28px;font-weight:700;line-height:1.2">'+num(D.実残高)+'</div>'+cl+
     '<div style="margin-top:8px">今月あと <b style="font-size:17px;color:'+(D.残り<0?'var(--red)':'var(--text)')+'">'+yen(D.残り)+'</b><span class="rs"> ／'+yen(D.やりくり費)+'</span> <span class="pill bg'+esc(g)+'" style="margin-top:0">'+esc(g)+'</span></div>'+
@@ -1369,44 +1535,80 @@ function pocketHTML(){
   (P.積立||[]).forEach(function(x,i){
     h+=pocketRow(x.名前,(x.使用?'今月使った '+yen(x.使用)+'・':'')+'毎月 '+yen(x.毎月)+' ずつたまる'+(x.不足?'・<span class="up">不足 '+yen(x.不足)+'（新規貯蓄から）</span>':''),yen(x.残高),x.残高/Math.max(1,x.毎月*6),積色[i%積色.length]);
   });
-  if(D.カード待ち!=null)h+='<div class="wcmp" style="margin-top:6px"><span>カード支払い待ち<div class="tiny">まだ口座から引かれていないカード代</div></span><b>'+yen(D.カード待ち)+'</b></div>';
+  if(D.カード待ち!=null)h+='<div class="wcmp" style="margin-top:6px"><span>'+esc(ledgerPeriod().month)+'のカード利用分<div class="tiny">'+esc(ledgerPeriod().next)+'以降の目安・未確定</div></span><b>'+yen(D.カード待ち)+'</b></div>';
   return h+'<div class="tiny" style="margin-top:6px">ポケットはアプリの中だけの区分けです。お金は貯蓄口座に置いたままで、カードの引き落とし前に足りない分だけ個人口座へ移します。月末に余った、やりくりと固定費代は新規貯蓄に入ります。カテゴリを「税金」「記念日」「大型出費」にした支出は新規貯蓄から、「美容」にした支出は美容院代から払ったことになります。税金の還付金は新規貯蓄に入ります</div>';
 }
+// 表示中の家計簿の月を基準に、引落済・予定・見込みを別々に集計する。
+function ledgerPeriod(){
+  const stamp=String(D.ym||'').match(/^(\d{4})[-/]?(\d{1,2})$/);
+  const now=transferDay().split('-').map(Number);
+  const m=stamp?+stamp[2]:+(String(D.月||'').match(/(\d{1,2})月/)||[])[1]||now[1];
+  const y=stamp?+stamp[1]:now[0];
+  return {ym:y+'-'+String(m).padStart(2,'0'),month:m+'月',full:y+'年'+m+'月',next:m===12?(y+1)+'年1月':(m+1)+'月'};
+}
+function billBreakdown(){
+  const C=D.カード||{},period=ledgerPeriod();
+  const source=(D.カード別||[]).slice();
+  if(C.有効&&!source.some(x=>x.種類==='olive'||/Olive/.test(x.名前||'')))source.unshift({種類:'olive',名前:'三井住友カード（Olive）',額:C.額});
+  const rows=source.map(x=>{
+    const olive=x.種類==='olive'||/Olive/.test(x.名前||'');
+    const date=String(x.日付||x.日||(olive&&(C.引落日||C.日表示))||'');
+    const match=date.match(/^(?:(\d{4})[-/年])?(\d{1,2})[-/月](\d{1,2})/);
+    const label=match?+match[2]+'月'+(+match[3])+'日':date||'日付未定';
+    const out=match&&((match[1]&&+match[1]!==+period.ym.slice(0,4))||+match[2]!==+period.ym.slice(5));
+    const paid=x.引落済===true||/引き?落と?し?済|引落済|支払済/.test(x.状態||'')||(olive&&C.引落済===true);
+    const fixed=x.確定===true||x.入力額!=null&&x.入力額!==''||/確定/.test(x.状態||'')&&!/未確定/.test(x.状態||'')||(olive&&C.確定===true);
+    return {name:x.名前||'カード',amount:Number(x.額)||0,previous:x.使った==null?null:Number(x.使った),date:label,stage:out?'other':paid?'paid':fixed?'due':'estimate'};
+  });
+  const group=stage=>rows.filter(r=>r.stage===stage);
+  const total=a=>a.reduce((v,r)=>v+r.amount,0);
+  const paid=group('paid'),due=group('due'),estimate=group('estimate'),other=group('other');
+  return {period,paid,due,estimate,other,paidSum:total(paid),dueSum:total(due),estimateSum:total(estimate)};
+}
+function billDetails(list,label,open){
+  if(!list.length)return '';
+  return '<details class="billDetails"'+(open?' open':'')+'><summary>'+esc(label)+'<span>'+list.length+'件</span></summary>'+
+    list.map(r=>'<div class="billItem"><div>'+esc(r.name)+'<small>'+esc(r.date)+'</small>'+(r.previous&&r.previous!==r.amount?'<small>先月の利用記録 '+yen(r.previous)+'</small>':'')+'</div><b>'+yen(r.amount)+'</b></div>').join('')+'</details>';
+}
 function cardHTML(){
-  var C=D&&D.カード;if(!C||!C.有効)return '';
-  var h=head('var(--orange)','¥','カードの引き落とし',esc(C.日表示));
-  h+='<div class="duo"><div><div class="k">'+(C.引落済?'引き落とし額':(C.確定?'確定額':'見込み額'))+'</div><div class="v">'+num(C.額)+'</div></div>';
-  if(!C.引落済&&C.残高後!=null)h+='<div><div class="k">引き落とし後の個人口座</div><div class="v">'+num(C.残高後)+'</div></div>';
-  h+='</div>';
-  var t=C.引落済?'引き落とし済みとして、個人口座の残高に反映しています':(C.日表示+' までは、カードで払った分を個人口座の残高から引きません。'+(C.確定?'':'金額はカードのアプリで確認して入力してください（今は先月のカード利用の合計で計算しています）。'));
-  h+='<div class="rs">'+esc(t)+'</div>';
-  h+='<button class="txtbtn" onclick="cardSave()">'+'カードごとの引き落とし額・日付を入力'+'</button>';
-  var L=D.カード別||[];
-  if(L.length){
-    var sum=0;L.forEach(function(x){sum+=Number(x.額)||0;});
-    h+='<div style="margin-top:12px;border-top:1px solid var(--line,#e5e5ea);padding-top:10px"><div class="k" style="margin-bottom:4px">今月のカード別の引き落とし</div>';
-    L.forEach(function(x){
-      h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:15px"><div>'+esc(x.名前)+'<div class="rs" style="margin:0">'+(x.日?esc(x.日)+' ・ ':'')+esc(x.状態)+(x.使った&&x.使った!==x.額?' ・ 先月の記録 '+yen(x.使った):'')+'</div></div><div style="font-weight:700;white-space:nowrap">'+yen(x.額)+'</div></div>';
-    });
-    h+='<div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px dashed var(--line,#e5e5ea);font-weight:700"><div>合計</div><div>'+yen(sum)+'</div></div>';
-    h+='<div class="rs">見込みは、先月アプリに記録したそのカードの支出の合計です。請求のお知らせメールが届くと確定額に変わります</div></div>';
+  if(!D||(!D.カード?.有効&&!D.カード別?.length))return '';
+  const b=billBreakdown(),p=b.period;
+  const C=D.カード||{};
+  let h='<div class="billHead"><b>カードの引き落とし</b><span>'+esc(p.full)+'</span></div>';
+  if(b.due.length||b.estimate.length){
+    h+='<div class="billPane future"><div class="billLabel">'+esc(p.month)+'にこれから引き落とし</div>';
+    if(b.due.length)h+='<div class="billTotal"><span>確定分</span><strong>'+yen(b.dueSum)+'</strong></div>'+billDetails(b.due,'引き落とし予定',true);
+    if(b.estimate.length)h+='<div class="billTotal"><span>未確定の目安</span><strong>'+yen(b.estimateSum)+'</strong></div>'+billDetails(b.estimate,'先月の利用記録から推定',!b.due.length);
+    h+='</div>';
   }
-  return h;
+  if(b.paid.length){
+    h+='<div class="billPane settled"><div class="billLabel"><span aria-hidden="true">✓</span> '+esc(p.month)+'に引き落とし済み</div>'+
+       '<div class="billTotal"><strong>'+yen(b.paidSum)+'</strong><span>口座残高に反映済み</span></div>'+
+       billDetails(b.paid,'カード別の内訳',false)+'</div>';
+  }
+  if(C.有効&&!C.引落済&&C.残高後!=null)h+='<div class="billHint">Oliveの引き落とし後の個人口座見込み '+yen(C.残高後)+'</div>';
+  h+=billDetails(b.other,'別の月の日付がある記録・要確認',true);
+  if(D.カード待ち!=null){
+    h+='<div class="billPane following"><div class="billLabel">'+esc(p.next)+'以降の支払いの目安</div>'+
+       '<div class="billTotal"><strong>'+yen(D.カード待ち)+'</strong><span>未確定</span></div>'+
+       '<div class="billHint">'+esc(p.month)+'のカード利用記録です。締め日により実際の請求月や金額は変わります。</div></div>';
+  }
+  return h+'<button class="billEdit" onclick="cardSave()">'+esc(p.month)+'の引き落とし額・日付を編集 <span aria-hidden="true">›</span></button>';
 }
 function cardSave(){
-  var C=D&&D.カード;var L=D.カード別||[];
+  var C=D&&D.カード;var L=D.カード別||[],period=ledgerPeriod();
   var by={};L.forEach(function(x){by[x.種類]=x;});
   var rows=[['olive','三井住友カード（Olive）'],['amazon','Amazon Mastercard'],['paypay','PayPayカード'],['view','ビューカード']];
-  var h='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>今月のカード引き落とし</b><span class="sp"></span></div>';
-  h+='<div class="scap">カードのアプリや請求メールで見た、カードごとの引き落とし額と日付を入れてください。空にすると見込みに戻ります</div>';
+  var h='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+esc(period.full)+'の引き落とし</b><span class="sp"></span></div>';
+  h+='<div class="scap">口座から引かれる日が'+esc(period.month)+'のものだけ入力します。'+esc(period.next)+'分は月が替わってから入力してください。金額を空欄にすると見込みに戻ります。</div>';
   rows.forEach(function(r){
     var x=by[r[0]]||{};var amt,dt;
     if(r[0]==='olive'){amt=C&&C.入力額!=null?C.入力額:'';dt=(C&&C.引落日)||'';}
     else{amt=x.入力額!=null?x.入力額:'';dt=x.日付||'';}
-    var ph=x.額?'見込み '+yen(x.額):'0';
+    var ph=x.額?'現在 '+yen(x.額):'0';
     h+='<div class="k" style="margin:10px 4px 6px">'+esc(r[1])+'</div><div class="group">'+
       '<label class="row"><span class="lk">金額</span><input id="cb_a_'+r[0]+'" class="fin" type="number" inputmode="numeric" placeholder="'+esc(ph)+'" value="'+esc(amt)+'"></label>'+
-      '<label class="row"><span class="lk">日付</span><input id="cb_d_'+r[0]+'" class="fin" type="date" value="'+esc(dt)+'"></label></div>';
+      '<label class="row"><span class="lk">日付</span><input id="cb_d_'+r[0]+'" class="fin" type="date" min="'+esc(period.ym)+'-01" max="'+esc(period.ym)+'-'+new Date(+period.ym.slice(0,4),+period.ym.slice(5),0).getDate()+'" value="'+esc(dt)+'"></label></div>';
   });
   h+='<div class="rs" style="margin:4px 4px 0">入れた日になったら、個人口座の残高から引きます</div>';
   h+='<button class="primary" onclick="cardBillsSave()">保存する</button>';
@@ -1414,9 +1616,15 @@ function cardSave(){
 }
 function cardBillsSave(){
   var list=['olive','amazon','paypay','view'].map(function(k){return {種類:k,額:$('cb_a_'+k).value,日付:$('cb_d_'+k).value};});
-  for(var i=1;i<list.length;i++){if(list[i].額&&!list[i].日付){alert('引き落とし日も入れてください');return;}}
+  const p=ledgerPeriod();
+  if(transferDay().slice(0,7)!==p.ym){alert('月が替わりました。再読み込みしてください。');return;}
+  for(const x of list){
+    if(x.日付&&x.日付.slice(0,7)!==p.ym){alert(p.full+'の引き落とし日を入力してください。');return;}
+    if(x.額&&!x.日付){alert('引き落とし日も入れてください');return;}
+    if(x.額&&(!Number.isSafeInteger(+x.額)||+x.額<0)){alert('金額は0円以上の整数を入力してください。');return;}
+  }
   closeSheet();
-  call('apiCardBills',[K,list],show);
+  call('apiCardBills',[K,list],function(j){try{localStorage.setItem('kykd',j);}catch(e){}show(j);});
 }
 function balSave(){
   inputBox('個人口座の今の残高','銀行アプリの数字を入れてください（アプリの計算上は '+yen(D.実残高)+'）',D.実残高!=null?D.実残高:'','number',function(v){
