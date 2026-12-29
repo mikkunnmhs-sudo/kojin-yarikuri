@@ -78,6 +78,12 @@ h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.02em}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .duo .v{font-size:22px}
 .up{color:var(--red)}.down{color:var(--green)}
+.catChip{display:inline-flex;align-items:center;gap:5px;font-size:12px;line-height:1.4;font-weight:600;padding:2px 8px;border-radius:7px;color:var(--text);background:var(--fill);background:color-mix(in srgb,var(--cat) 17%,transparent);vertical-align:middle;max-width:100%;overflow-wrap:anywhere}
+.catDot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:1px;flex:none;background:var(--cat);margin-right:6px}
+.catChip .catDot{margin-right:0;width:7px;height:7px}
+.row select.catPick{border-radius:8px;padding:6px 10px;color:var(--text);border-left:5px solid var(--cat);background-color:color-mix(in srgb,var(--cat) 13%,transparent)}
+.crow .top{flex-wrap:wrap;align-items:center}
+.crow .top b{margin-left:auto}
 .crow{padding:10px 0;border-top:.5px solid var(--sep)}
 .top{display:flex;justify-content:space-between;gap:8px;font-size:15px}
 .cbar,.gbar{height:6px;background:var(--fill);border-radius:3px;margin-top:6px;overflow:hidden}
@@ -260,7 +266,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div class="list">
 <label class="row"><span class="lk">金額</span><input id="camt" class="fin" type="number" inputmode="numeric" placeholder="0"></label>
 <label class="row"><span class="lk">お店</span><input id="cname" class="fin" placeholder="お店の名前"></label>
-<label class="row"><span class="lk">カテゴリ</span><select id="ccat"></select></label>
+<label class="row"><span class="lk">カテゴリ</span><select class="catPick" id="ccat"></select></label>
 <label class="row"><span class="lk">払い方</span><select id="cpay" onchange="paySave()"><option value="olive">Olive</option><option value="cash">財布（現金）</option><option value="amazon">Amazonカード</option><option value="paypay">PayPay</option><option value="view">ビューカード</option><option value="shared_save">共有口座へ（貯蓄から）</option><option value="shared">共有口座へ（個人から）</option></select></label>
 </div>
 <button class="primary" onclick="cash()">記録する</button>
@@ -282,7 +288,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <label class="row"><span class="lk">払い方</span><select id="fway" onchange="fixWay()"><option value="カード">カード払い</option><option value="口座振替">口座振替</option></select></label>
 <label class="row" id="fdayw" style="display:none"><span class="lk">引落日</span><input id="fday" class="fin" placeholder="1〜31 か 末"></label>
 <label class="row" id="fkeyw"><span class="lk">明細の文字</span><input id="fkey" class="fin" placeholder="例：NETFLIX（空欄なら項目名）"></label>
-<label class="row"><span class="lk">カテゴリ</span><select id="fcat"></select></label>
+<label class="row"><span class="lk">カテゴリ</span><select class="catPick" id="fcat"></select></label>
 <label class="row"><span class="lk">何か月ごと</span><select id="fint"><option value="1">毎月</option><option value="2">2か月ごと</option><option value="3">3か月ごと</option><option value="6">半年ごと</option><option value="12">1年ごと</option></select></label>
 </div>
 <div class="rs" style="margin:6px 4px">カード払い：通知メールの店名に「明細の文字」が入っていたら、自動で固定費として記録します。<br>口座振替：引落日に自動で記録します。</div>
@@ -408,21 +414,53 @@ function sgn(n){return n>0?'▲':(n<0?'▼':'±');}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function opts(list,v){return (list||[]).map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>';}).join('');}
 /* 「食費/外食」のように / で区切ったカテゴリは、大カテゴリ（食費）と小カテゴリ（外食）として扱う */
-function catSplit(n){n=String(n==null?'':n);var m=n.match(/^(.+?)\s*[\/／]\s*(.+)$/);return m?{大:m[1],小:m[2]}:{大:n,小:''};}
+/* ポケット判定に必要な保存名を保ち、表示だけまとめる */
+var catAliases={'美容':'生活用品/美容','記念日':'交際費/記念日','税金':'税金・保険/税金','保険':'税金・保険/保険'};
+var catPalette={
+  "食費": "#F47C24",
+  "交通費": "#3484E5",
+  "生活用品": "#16A4A0",
+  "健康": "#32A35D",
+  "趣味・娯楽": "#8862D9",
+  "交際費": "#D9538D",
+  "旅行": "#138ABA",
+  "通信・サービス": "#5969CF",
+  "税金・保険": "#96704F",
+  "資産形成": "#168556",
+  "大型出費": "#CE5066",
+  "未分類": "#E2AB09",
+  "固定費": "#788598",
+  "特別費": "#BA526D",
+  "その他": "#E2AB09"
+};
+function catColor(n,fallback){
+  var b=catSplit(n).大;
+  return okCol(catPalette[b])||okCol(D&&D.色&&D.色[n])||fallback||'#788598';
+}
+function catDot(n){return '<i class="catDot" aria-hidden="true" style="--cat:'+catColor(n)+'"></i>';}
+function catChip(n){
+  if(!n)return '';
+  var c=catSplit(n);
+  return '<span class="catChip" style="--cat:'+catColor(n)+'">'+catDot(n)+esc(c.大+(c.小?' / '+c.小:''))+'</span>';
+}
+function paintCat(el){if(el)el.style.setProperty('--cat',catColor(el.value));}
+document.addEventListener('change',function(e){if(e.target.matches('select.catPick'))paintCat(e.target);},true);
+function catSplit(n){n=String(n==null?'':n);if(Object.prototype.hasOwnProperty.call(catAliases,n))n=catAliases[n];var m=n.match(/^(.+?)\s*[\/／]\s*(.+)$/);return m?{大:m[1],小:m[2]}:{大:n,小:''};}
 function catOpts(list,v){
   var L=(list||[]).slice();if(v&&L.indexOf(v)<0)L.push(v);
   var G=[],by={};
   L.forEach(function(n){var b=catSplit(n).大;if(!by[b]){by[b]=[];G.push(b);}by[b].push(n);});
   function o(n,label){return '<option value="'+esc(n)+'"'+(n===v?' selected':'')+'>'+esc(label)+'</option>';}
+  G.sort(function(a,b){return (a==='未分類')-(b==='未分類');});
   return G.map(function(b){
     var ns=by[b];
     if(ns.length===1&&!catSplit(ns[0]).小)return o(ns[0],ns[0]);
     return '<optgroup label="'+esc(b)+'">'+ns.map(function(n){var c=catSplit(n);return o(n,c.小?c.小:b+'（小分けなし）');}).join('')+'</optgroup>';
   }).join('');
 }
-/* 支出の入力で最初に選ばれているカテゴリ。食費を小分けしていたら「食費/その他」など */
+/* 未分類があるときは、入力前の支出を食費と決めつけない */
 function catDefault(){
-  var L=D.cats||[];if(L.indexOf('食費')>=0)return '食費';
+  var L=D.cats||[];if(L.indexOf('未分類')>=0)return '未分類';if(L.indexOf('食費')>=0)return '食費';
   var f=L.filter(function(n){return catSplit(n).大==='食費';});
   return f.filter(function(n){return catSplit(n).小==='その他';})[0]||f[0]||L[0];
 }
@@ -498,7 +536,7 @@ function weekDays(L,lim){
     var am='<span class="amt'+(over?' up':'')+'">'+yen(d.合計)+'</span>';
     if(d.明細.length){
       h+='<details class="wday"><summary>'+lab+bar+am+'</summary><div class="mx">'+
-        d.明細.map(function(t){return '<div class="top"><span>'+esc(t.時刻)+' '+esc(t.名前)+' <span class="tiny">'+esc(t.カテゴリ)+'</span></span><span>'+yen(t.金額)+'</span></div>';}).join('')+'</div></details>';
+        d.明細.map(function(t){return '<div class="top"><span>'+esc(t.時刻)+' '+esc(t.名前)+' <span class="tiny">'+catChip(t.カテゴリ)+'</span></span><span>'+yen(t.金額)+'</span></div>';}).join('')+'</div></details>';
     }else{
       h+='<div class="wday"><div style="display:flex;align-items:center;gap:10px">'+lab+bar+am+'</div></div>';
     }
@@ -537,7 +575,7 @@ function weekHTML(){
     var am='<span class="amt'+(over?' up':'')+(d.未来?' fut':'')+'">'+(d.未来&&!d.合計?'－':yen(d.合計))+'</span>';
     if(d.明細.length){
       h+='<details class="wday"'+(d.今日?' open':'')+'><summary>'+lab+bar+am+'</summary><div class="mx">'+
-        d.明細.map(function(t){return '<div class="top"><span>'+esc(t.時刻)+' '+esc(t.名前)+' <span class="tiny">'+esc(t.カテゴリ)+'</span></span><span>'+yen(t.金額)+'</span></div>';}).join('')+'</div></details>';
+        d.明細.map(function(t){return '<div class="top"><span>'+esc(t.時刻)+' '+esc(t.名前)+' <span class="tiny">'+catChip(t.カテゴリ)+'</span></span><span>'+yen(t.金額)+'</span></div>';}).join('')+'</div></details>';
     }else{
       h+='<div class="wday"><div style="display:flex;align-items:center;gap:10px">'+lab+bar+am+'</div></div>';
     }
@@ -614,7 +652,7 @@ function pieHTML(){
   if(!total)return h+'<div class="rs">まだ支出がありません</div>';
   var cum=0,arcs='';
   list.forEach(function(x,i){
-    var p=x.v/total*100,col=PAL[i%PAL.length];x.col=col;x.p=p;
+    var p=x.v/total*100,col=catColor(x.n,PAL[i%PAL.length]);x.col=col;x.p=p;
     arcs+='<circle cx="50" cy="50" r="38" fill="none" pathLength="100" stroke-width="16" style="stroke:'+col+'" stroke-dasharray="'+Math.max(p-(list.length>1?0.5:0),0.1)+' '+(100-p+(list.length>1?0.5:0))+'" stroke-dashoffset="'+(-cum)+'" transform="rotate(-90 50 50)"/>';
     cum+=p;
   });
@@ -639,8 +677,8 @@ function catHomeHTML(){
   var h=head('var(--orange)','▦','カテゴリの残り',esc(D.月));
   ks.forEach(function(k){
     var b=bud[k],u=used[k]||0,r=b-u,over=r<0,w=Math.max(0,Math.min(100,u/b*100));
-    h+='<div class="crow" style="padding:8px 0"><div class="top"><span>'+esc(k)+'</span><b'+(over?' class="up"':'')+'>'+(over?yen(-r)+' オーバー':'あと '+yen(r))+'</b></div>'+
-      '<div class="cbar"><i style="width:'+w+'%;background:'+(over?'var(--red)':(w>=80?'var(--orange)':'var(--teal)'))+'"></i></div>'+
+    h+='<div class="crow" style="padding:8px 0"><div class="top"><span>'+catDot(k)+esc(k)+'</span><b'+(over?' class="up"':'')+'>'+(over?yen(-r)+' オーバー':'あと '+yen(r))+'</b></div>'+
+      '<div class="cbar"><i style="width:'+w+'%;background:'+catColor(k)+'"></i></div>'+
       '<div class="tiny">'+yen(u)+' 使用 ／ 目安 '+yen(b)+'</div></div>';
   });
   return h;
@@ -673,7 +711,7 @@ function catHTML(A){
   var y=A.やりくり,M=D.目安||{};
   var h=head('var(--orange)','▦','カテゴリ別',esc(D.月)+' 1日〜今日');
   h+='<div class="v">'+num(y.今月)+'</div><div class="rs">やりくり合計'+(A.先月あり?'　先月の同じ時期（1〜'+A.今日+'日）より <span class="'+(y.差>0?'up':'down')+'">'+sgn(y.差)+yen(Math.abs(y.差))+'</span>':'')+'</div>';
-  var 名=[],見=A.カテゴリ||[],色=D.色||{};
+  var 名=[],見=A.カテゴリ||[];
   (D.cats||[]).forEach(function(n){if(n!=='固定費'&&名.indexOf(n)<0)名.push(n);});
   見.forEach(function(c){if(名.indexOf(c.名前)<0)名.push(c.名前);});
   Object.keys(M).forEach(function(n){if(名.indexOf(n)<0&&catSplit(n).小)名.push(n);});
@@ -690,14 +728,16 @@ function catHTML(A){
     var 前=t-d;
     return {名前:b,c:{名前:b,今月:t,差:d,率:前>0?Math.round(d/前*100):null},m:M[b]||mm||0,子:ns};
   });
+  top.sort(function(a,b){return Number(!!(b.c.今月||b.m||b.c.差))-Number(!!(a.c.今月||a.m||a.c.差));});
   var mx=Math.max.apply(null,top.map(function(g){return g.c.今月;}).concat([1]));
   h+='<div style="margin-top:10px">';
   top.forEach(function(g,i){
-    var col=okCol(色[g.名前])||PAL[i%PAL.length];
+    var col=catColor(g.名前,PAL[i%PAL.length]);
     h+=crowHTML(g.名前,g.c,g.m,col,mx,A.先月あり,false,g.名前,true);
     g.子.forEach(function(n){
       var cs=catSplit(n);
-      h+=crowHTML(cs.小||g.名前+'（小分けなし）',get(n),M[n],okCol(色[n])||col,g.c.今月||1,A.先月あり,true,n,false);
+      if(!get(n).今月&&!get(n).差&&(!cs.小||!M[n]))return;
+      h+=crowHTML(cs.小||g.名前+'（小分けなし）',get(n),cs.小?M[n]:0,catColor(n,col),g.c.今月||1,A.先月あり,true,n,false);
     });
   });
   h+='</div>';
@@ -713,9 +753,9 @@ function catHTML(A){
 function crowHTML(n,c,m,col,mx,先月あり,sub,key,group){
   var over=m&&c.今月>m,空=!(c.今月>0);
   var w=m?Math.min(100,c.今月/m*100):c.今月/mx*100;
-  if(over)col='var(--red)';
+  /* 超過は金額を赤字にし、棒の色はカテゴリで統一 */
   var d=!空&&先月あり?sgn(c.差)+yen(Math.abs(c.差))+(c.率!==null?'（'+(c.率>0?'+':'')+c.率+'%）':'（新しく増えた）'):'';
-  var st=(sub?'margin-left:17px;padding:6px 0;font-size:14px;':'')+(空?'opacity:.38':'');
+  var st=(sub?'margin-left:17px;padding:6px 0;font-size:14px;':'')+(空?'opacity:.72':'');
   var tapA=key?'<button class="top" style="width:100%;text-align:left;color:var(--text);font-size:inherit" data-key="'+esc(key)+'" onclick="openCategory(this.dataset.key,'+(group?'true':'false')+')">':'<div class="top">',tapB=key?'</button>':'</div>';
   return '<div class="crow"'+(st?' style="'+st+'"':'')+'>'+tapA+'<span><i style="display:inline-block;width:'+(sub?7:9)+'px;height:'+(sub?7:9)+'px;border-radius:50%;margin-right:6px;background:'+col+'"></i>'+esc(n)+(key?' <span class="chev">›</span>':'')+'</span><b'+(over?' class="up"':'')+'>'+yen(c.今月)+(m?'<span style="font-weight:400;color:var(--sub);font-size:13px"> / '+yen(m)+'</span>':'')+'</b>'+tapB+
     '<div class="cbar"'+(sub?' style="height:4px"':'')+'><i style="width:'+Math.max(2,w)+'%;background:'+col+'"></i></div>'+
@@ -912,7 +952,7 @@ function txRow(t,i){
   if(t.メモ&&t.店舗&&t.メモ!==t.店舗)h+='<div class="tiny">明細：'+esc(t.店舗)+'</div>';
   if(t.品目)h+='<div class="item">'+esc(t.品目)+'</div>';
   var pn=payName(t);
-  h+='<div class="rs">'+esc(t.日)+'・'+esc(t.カテゴリ)+(t.区分&&t.区分!=='やりくり'&&t.区分!=='特別費'?'・'+esc(t.区分):'')+(pn?'・'+esc(pn):'')+'</div>';
+  h+='<div class="rs">'+esc(t.日)+(t.カテゴリ&&t.区分!=='調整'?' '+catChip(t.カテゴリ):'')+(t.区分&&t.区分!=='やりくり'&&t.区分!=='特別費'?'・'+esc(t.区分):'')+(pn?'・'+esc(pn):'')+'</div>';
   return h+'</div><div class="amt">'+yen(t.金額)+'</div><span class="chev">›</span></div>';
 }
 function show(json){
@@ -960,6 +1000,7 @@ function show(json){
   $('text').innerHTML=mailHTML(D.文||'');
   $('ccat').innerHTML=catOpts(D.cats,catDefault());
   if($('fcat')&&!$('fcat').value)$('fcat').innerHTML=catOpts(D.cats,D.cats.indexOf('固定費')>=0?'固定費':D.cats[0]);
+  paintCat($('ccat'));paintCat($('fcat'));
   var sp=[],rows=[],spSum=0;
   (D.取引||[]).forEach(function(t,i){
     if(t.区分==='特別費'){sp.push(txRow(t,i));spSum+=Number(t.金額)||0;}else rows.push(txRow(t,i));
@@ -997,7 +1038,7 @@ function openTx(i){
   h+='<div class="sbig">'+num(t.金額)+'</div><div class="scap">'+esc(name)+
     (t.メモ&&t.店舗&&t.メモ!==t.店舗?'<br><span style="font-size:12px">明細：'+esc(t.店舗)+'</span>':'')+'<br>'+esc(t.日)+'</div>';
   h+='<div class="group"><div class="row tap" onclick="item('+i+')"><span class="lk">何を買った</span><span class="grow" style="text-align:right;color:'+(t.品目?'var(--text)':'var(--sub)')+'">'+esc(t.品目||'入力する')+'</span><span class="chev">›</span></div>'+
-    '<label class="row"><span class="lk">カテゴリ</span><select onchange="upd('+i+',{カテゴリ:this.value})">'+catOpts(D.cats,t.カテゴリ)+'</select></label>'+
+    '<label class="row"><span class="lk">カテゴリ</span><select class="catPick" style="--cat:'+catColor(t.カテゴリ)+'" onchange="upd('+i+',{カテゴリ:this.value})">'+catOpts(D.cats,t.カテゴリ)+'</select></label>'+
     '<label class="row"><span class="lk">区分</span><select onchange="kubun('+i+',this.value)">'+opts(D.区分,t.区分)+'</select></label></div>';
   h+='<div class="group"><div class="row tap" onclick="nm('+i+')"><span class="grow" style="color:var(--blue)">お店の名前を直す</span><span class="chev">›</span></div>'+
     '<div class="row tap" onclick="amt('+i+')"><span class="grow" style="color:var(--blue)">金額を直す</span><span class="chev">›</span></div></div>';
@@ -1260,7 +1301,7 @@ function showReceipt(R){
   var h='<div class="k" style="margin-top:12px">読み取り結果（まちがいは直せます）</div><div class="list">'+
     '<label class="row"><span class="lk">金額</span><input id="ramt" class="fin" type="number" inputmode="numeric" value="'+esc(R.合計)+'"></label>'+
     '<label class="row"><span class="lk">お店</span><input id="rname" class="fin" value="'+esc(R.店舗)+'"></label>'+
-    '<label class="row"><span class="lk">カテゴリ</span><select id="rcat">'+catOpts(D.cats,R.カテゴリ)+'</select></label>'+
+    '<label class="row"><span class="lk">カテゴリ</span><select class="catPick" style="--cat:'+catColor(R.カテゴリ)+'" id="rcat">'+catOpts(D.cats,R.カテゴリ)+'</select></label>'+
     '<label class="row"><span class="lk">何を</span><input id="ritem" class="fin" value="'+esc(R.品目)+'"></label></div>';
   if(R.日付)h+='<div class="rs">レシートの日付：'+esc(R.日付)+'（現金で記録すると、今日の日付になります）</div>';
   var M=(D.取引||[]).map(function(t,i){return {t:t,i:i};}).filter(function(x){return Number(x.t.金額)===Number(R.合計)&&x.t.区分!=='調整';}).slice(0,3);
