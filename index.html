@@ -1578,12 +1578,13 @@ function nextBillMonth(){
 function upcomingBills(){
   const use=D.利用内訳;
   if(!use)return null;
-  const plan=D.翌月Olive;
-  const valid=plan&&String(plan.日付).slice(0,7)===nextBillMonth()&&Number.isSafeInteger(plan.額)&&plan.額>=0;
+  const ym=nextBillMonth();
   const rows=[['olive','Olive'],['amazon','Amazon Mastercard'],['paypay','PayPayカード'],['view','ビューカード']].map(([key,name])=>{
     const used=Number(use[key])||0;
-    const date=key==='olive'&&valid?plan.日付:'';
-    return {name,used,date,amount:date?plan.額:used};
+    const plan=key==='olive'?D.翌月Olive:D.翌月引落?.[key];
+    const date=plan&&String(plan.日付).slice(0,7)===ym&&Number.isSafeInteger(plan.額)&&plan.額>=0?plan.日付:'';
+    const multi=!!plan?.複数&&Number.isSafeInteger(plan.額);
+    return {key,name,used,date,multi,amount:date||multi?plan.額:used};
   });
   return {rows,total:rows.reduce((a,x)=>a+x.amount,0),used:rows.reduce((a,x)=>a+x.used,0)};
 }
@@ -1597,31 +1598,38 @@ function upcomingHTML(p){
   let h='<div class="billPane following"><div class="billLabel">'+esc(p.next)+'以降の支払いの目安</div>'+
     '<div class="billTotal"><strong>'+yen(f.total)+'</strong><span>未確定</span></div>'+
     '<div class="billHint" style="margin-bottom:8px">カード別の内訳</div>';
-  f.rows.forEach(r=>{
-    const source=r.date?(+r.date.slice(5,7))+'月'+(+r.date.slice(8))+'日予定・未確定':esc(p.month)+'利用分・請求月未確認';
+  f.rows.forEach((r,i)=>{
+    const source=r.multi?'複数の予定・要確認':r.date?(+r.date.slice(5,7))+'月'+(+r.date.slice(8))+'日予定'+(i===0?'・未確定':''):esc(p.month)+'利用分・請求月未確認';
     h+='<div class="billItem"><div>'+esc(r.name)+'<small>'+source+'</small>'+
-       (r.date?'<small>'+esc(p.month)+'利用分 '+yen(r.used)+'</small>':'')+'</div><b>'+yen(r.amount)+'</b></div>';
+       (r.date?'<small>'+esc(p.month)+'利用分 '+yen(r.used)+'</small>':'')+'</div><div style="text-align:right"><b>'+yen(r.amount)+'</b>'+
+       (r.multi?'':'<button style="display:block;margin-left:auto;background:transparent;color:var(--accent);font-size:13px;min-height:32px;padding:4px 0" aria-label="'+esc(r.name)+'の翌月予定を'+(r.date?'編集':'入力')+'" onclick="cardPlanEdit('+i+')">'+(r.date?'予定を編集':'予定を入力')+' ›</button>')+'</div></div>';
   });
   h+='<div class="billHint">'+esc(p.month)+'の利用合計は'+yen(f.used)+'。'+
-    (f.rows[0].date?'Oliveだけカード会社の未確定額に置き換えて計算しています。':'締め日によって請求月や金額が変わります。')+'</div>';
-  return h+'<button class="billEdit" onclick="olivePlanEdit()">'+esc(p.next)+'のOlive予定額を'+(f.rows[0].date?'編集':'入力')+' <span aria-hidden="true">›</span></button></div>';
+    '予定を登録したカードは、利用額を予定額に置き換えて合計しています。</div>';
+  return h+'</div>';
 }
-function olivePlanEdit(){
-  const p=ledgerPeriod(),ym=nextBillMonth(),r=upcomingBills().rows[0];
+function cardPlanEdit(i){
+  const p=ledgerPeriod(),ym=nextBillMonth(),r=upcomingBills().rows[i];
+  if(!r||r.multi)return;
+  const olive=i===0;
   const last=new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5),0)).getUTCDate();
-  $('txBody').innerHTML='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+esc(p.next)+'のOlive</b><span class="sp"></span></div>'+
-    '<div class="scap">カード会社に表示された未確定額を記録します。今月の残高と支出は変わりません。空欄で保存すると利用額からの見積もりに戻ります。</div>'+
-    '<div class="group"><label class="row"><span class="lk">未確定額</span><input class="fin" id="planAmt" type="number" min="0" inputmode="numeric" value="'+(r.date?r.amount:'')+'" placeholder="金額"></label>'+
-    '<label class="row"><span class="lk">引き落とし予定日</span><input class="fin" id="planDate" type="date" min="'+ym+'-01" max="'+ym+'-'+last+'" value="'+esc(r.date||ym+'-26')+'"></label></div>'+
-    '<button class="primary" onclick="olivePlanSave()">未確定で保存する</button>';
+  $('txBody').innerHTML='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+esc(p.next)+'の'+esc(r.name)+'</b><span class="sp"></span></div>'+
+    '<div class="scap">'+(olive?'カード会社の未確定額を記録します。空欄で保存すると利用額からの見積もりに戻ります。':'請求額と引き落とし日が分かったら入力してください。予定日にアプリの口座残高から引きます。利用分は支出に追加しません。')+'</div>'+
+    '<div class="group"><label class="row"><span class="lk">'+(olive?'未確定額':'引き落とし額')+'</span><input class="fin" id="planAmt" type="number" min="0" inputmode="numeric" value="'+(r.date?r.amount:'')+'" placeholder="金額"></label>'+
+    '<label class="row"><span class="lk">引き落とし予定日</span><input class="fin" id="planDate" type="date" min="'+ym+'-01" max="'+ym+'-'+last+'" value="'+esc(r.date||(olive?ym+'-26':r.key==='view'?ym+'-04':''))+'"></label></div>'+
+    '<button class="primary" onclick="cardPlanSave('+i+')">'+(olive?'未確定で保存する':'引き落とし予定を保存')+'</button>';
   openSheet('txSheet');
 }
-function olivePlanSave(){
+function cardPlanSave(i){
+  const r=upcomingBills().rows[i];
+  if(!r||r.multi)return;
   const a=$('planAmt'),d=$('planDate'),v=a.value;
   if(a.validity.badInput||(v!==''&&!/^[0-9]{1,12}$/.test(v))){alert('金額は0円以上の整数を入力してください');return;}
   if(!d.value||!d.validity.valid||d.value.slice(0,7)!==nextBillMonth()){alert('翌月の引き落とし予定日を入力してください');return;}
+  if(i!==0&&!/^[1-9][0-9]{0,11}$/.test(v)){alert('引き落とし額を1円以上の整数で入力してください');return;}
+  const args=i===0?[K,d.value,v]:[K,r.key,d.value,v,r.date?{額:r.amount,日付:r.date}:null];
   closeSheet();
-  call('apiOlivePlan',[K,d.value,v],function(j){try{localStorage.setItem('kykd',j);}catch(e){}show(j);});
+  call(i===0?'apiOlivePlan':'apiNextDebit',args,function(j){try{localStorage.setItem('kykd',j);}catch(e){}show(j);});
 }
 function cardHTML(){
   if(!D||(!D.カード?.有効&&!D.カード別?.length&&!D.利用内訳))return '';
@@ -1651,7 +1659,7 @@ function cardSave(){
   var by={};L.forEach(function(x){by[x.種類]=x;});
   var rows=[['olive','三井住友カード（Olive）'],['amazon','Amazon Mastercard'],['paypay','PayPayカード'],['view','ビューカード']];
   var h='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+esc(period.full)+'の引き落とし</b><span class="sp"></span></div>';
-  h+='<div class="scap">口座から引かれる日が'+esc(period.month)+'のものだけ入力します。翌月のOlive予定額は青い欄で入力できます。金額を空欄にすると見込みに戻ります。</div>';
+  h+='<div class="scap">口座から引かれる日が'+esc(period.month)+'のものだけ入力します。翌月分は青い欄でカードごとに入力できます。金額を空欄にすると見込みに戻ります。</div>';
   rows.forEach(function(r){
     var x=by[r[0]]||{};var amt,dt;
     if(r[0]==='olive'){amt=C&&C.入力額!=null?C.入力額:'';dt=(C&&C.引落日)||'';}
