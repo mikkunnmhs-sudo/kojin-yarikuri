@@ -1,0 +1,17 @@
+{
+  "name": "個人やりくり",
+  "short_name": "個人やりくり",
+  "lang": "ja",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
