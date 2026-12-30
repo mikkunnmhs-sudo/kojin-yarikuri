@@ -257,6 +257,63 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 #dlg .db button{flex:1;font-size:17px;padding:11px 0;border-radius:10px;border:0;background:var(--fill);color:var(--blue);cursor:pointer}
 #dlg .db .ok{background:var(--blue);color:#fff;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 見通し・試算・相談 */
+#tab-ask,#aiHome,#ins,#reviewNav{--secondary:#545861;--paid:#136748;--due:#98450b;--next:#1a58a9;--accent:#1259b2;--weak:#f2f4f8;--loss:#b52838;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) :is(#tab-ask,#aiHome,#ins,#reviewNav){--secondary:#c3c5cc;--paid:#64dfad;--due:#ffb36a;--next:#87bcff;--accent:#87bcff;--weak:#2b2c30;--loss:#ff8f98}}
+:root[data-mode=dark] :is(#tab-ask,#aiHome,#ins,#reviewNav){--secondary:#c3c5cc;--paid:#64dfad;--due:#ffb36a;--next:#87bcff;--accent:#87bcff;--weak:#2b2c30;--loss:#ff8f98}
+#tab-ask [hidden]{display:none!important}
+#tab-ask .rs,#tab-ask .cr{color:var(--secondary)}
+.viewSwitch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:14px;background:var(--fill);margin:6px 0 14px}
+.viewSwitch button{min-height:42px;padding:4px 0;font-weight:600;color:var(--secondary);font-size:15px;border-radius:11px}
+.viewSwitch [aria-pressed=true]{color:var(--accent);background:var(--card);box-shadow:0 1px 4px #0002}
+#aiHome .chead,.planLink,.planFact{flex-wrap:wrap}
+.planLink span:first-child,.planFact span:first-child{flex:1 1 115px}
+.planLink b,.planFact b{margin-left:auto}
+#forecast .planFact{min-height:32px;padding:4px 0;font-size:14px}
+#forecast .planFact span{color:var(--secondary)}
+#forecast .loss,.planFact .loss{color:var(--loss)}
+.fcHead,.fcLine,.fcStatus,.fcMore summary{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.fcHead{font-size:17px;font-weight:700;margin:0 0 12px}
+.fcHead .txtbtn,.fcMore .txtbtn{font-size:14px;color:var(--accent);padding:6px 0;margin:0}
+.fcHero{--tone:var(--paid);padding:15px;border-radius:15px;background:var(--weak);background:color-mix(in srgb,var(--tone) 8%,var(--card));margin:6px 0 12px;color:var(--tone);font-weight:600;font-size:14px}
+.fcHero.warn{--tone:var(--loss)}
+.fcHero.neutral{--tone:var(--next)}
+.fcHero strong{display:block;font-size:clamp(24px,7.8vw,34px);line-height:1.2;letter-spacing:-.035em;margin:5px 0}
+.fcHint{font-size:13px;color:var(--secondary);line-height:1.55;font-weight:400;margin-top:5px}
+.fcSection{font-size:16px;font-weight:700;margin:18px 0 4px}
+.fcRow{border-bottom:1px solid var(--sep);padding:12px 0}
+.fcLine{gap:4px 10px;font-size:15px}
+.fcLine b{margin-left:auto}
+.fcDate{font-weight:700;color:var(--accent)}
+.fcStatus{justify-content:flex-start;gap:7px;font-size:13px;color:var(--secondary);margin-bottom:5px}
+.fcStatus em{font-size:12px;font-weight:600;font-style:normal;padding:3px 8px;background:var(--weak);border-radius:6px;color:var(--due)}
+.fcMore{margin-top:8px}
+.fcMore summary{font-size:14px;cursor:pointer;min-height:44px;font-weight:600;list-style:none;justify-content:flex-start}
+.fcMore summary::-webkit-details-marker{display:none}
+.fcMore summary:before{content:'›';font-size:20px;color:var(--accent)}
+.fcMore[open] summary:before{transform:rotate(90deg)}
+.fcMore summary b{margin-left:auto}
+.fcJump{display:flex;gap:8px;margin:10px 0 14px}
+.fcJump button{flex:1;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;border-radius:12px;background:var(--card);padding:7px 3px}
+#tab-ask .chead{flex-wrap:wrap}
+#tab-ask .primary{margin-top:10px}
+#tab-ask .a,#fixres .a{font-size:16px;line-height:1.75;overflow-wrap:anywhere}
+#tab-ask .chip{min-height:40px}
+#tab-ask .askrow input{min-width:0}
+#tab-ask .row select{min-width:0;max-width:72%}
+#tab-ask .billPane .planFact{flex-wrap:wrap}
+#tab-ask .billPane .planFact b{margin-left:auto}
+@media(max-width:370px){.fcJump button{font-size:13px}.fcLine,.planLink{font-size:14px}.viewSwitch button{font-size:14px}}
+#view-trial .ct{color:var(--paid)!important}
+#view-trial .ico{background:var(--paid)!important}
+#view-trial .primary,#view-chat .askbtn{background:var(--accent)}
+#view-chat .chip{color:var(--accent)}
+#view-chat .chead .cr{margin-left:0}
+#view-chat .chead{gap:5px 10px}
+#tab-ask .fcHead .txtbtn{min-height:38px}
+#tab-ask .fcHead{margin-bottom:6px}
+#reviewNav button{padding-inline:1px}
+
 </style></head><body>
 <div id="busy">通信中…</div>
 
@@ -370,18 +427,20 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 
 <!-- ===== 相談 ===== -->
 <section id="tab-ask" style="display:none">
-<div class="card" id="forecast"></div>
-<div class="card">
+<div class="viewSwitch" role="group" aria-label="見通しの表示"><button id="switch-summary" aria-controls="view-summary" aria-pressed="true" onclick="viewPlan('summary')">残高・予定</button><button id="switch-trial" aria-controls="view-trial" aria-pressed="false" onclick="viewPlan('trial')">買い物試算</button><button id="switch-chat" aria-controls="view-chat" aria-pressed="false" onclick="viewPlan('chat')">相談</button></div>
+<div id="view-summary"><div class="card" id="forecast"></div><div class="fcJump"><button onclick="reviewAt('budStatus')">予算の見直し ›</button><button onclick="reviewAt('fixed')">固定費の確認 ›</button></div></div>
+<div id="view-trial" class="card" hidden>
 <div class="chead"><span class="ico" style="background:var(--green)">?</span><span class="ct" style="color:var(--green)">買ったらいくら残る？</span><span class="cr">入力すると試算</span></div>
 <div class="list">
 <label class="row"><span class="lk">金額</span><input id="bamt" oninput="simulateBuy()" class="fin" type="number" inputmode="numeric" placeholder="0"></label>
-<label class="row"><span class="lk">何を</span><input id="bname" class="fin" placeholder="例：スニーカー"></label>
+<label class="row"><span class="lk">何を</span><input id="bname" oninput="simulateBuy()" class="fin" placeholder="例：スニーカー"></label>
 <label class="row"><span class="lk">お金</span><select id="bway" onchange="simulateBuy()"><option value="やりくり">やりくり費から</option><option value="特別費">特別費（貯蓄口座から）</option></select></label>
 </div>
 <div id="buyLive" aria-live="polite"></div>
 <button class="primary" onclick="buy()">購入について相談する</button>
 <div id="bres"></div>
 </div>
+<div id="view-chat" hidden>
 <div class="card">
 <div class="chead"><span class="ico aigrad">✦</span><span class="ct">プランナーに相談</span><span class="cr">今月のデータを見て答えます</span></div>
 <div class="chips">
@@ -391,12 +450,14 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 </div>
 <div class="askrow"><input id="aq" placeholder="なんでも聞いてください" enterkeyhint="send" onkeydown="if(event.key==='Enter'&&!event.isComposing)ask()"><button class="askbtn" onclick="ask()" aria-label="送る">↑</button></div>
 <div id="qa"></div>
-<button class="txtbtn" onclick="tab('rep');setTimeout(function(){$('budStatus').scrollIntoView({block:'center'})},100)">予算をAIと見直す ›</button></div>
+</div>
 <details class="more"><summary>プランナーのひとこと</summary><div class="card" id="tip"></div></details>
+</div>
 </section>
 
 <!-- ===== レポート ===== -->
 <section id="tab-rep" style="display:none">
+<div class="fcJump" id="reviewNav"><button onclick="reviewAt('budStatus')">月予算</button><button onclick="reviewAt('fixed')">固定費</button><button onclick="reviewAt('fixReviewBox')">固定費の見直し</button></div>
 <div class="card" id="cats"></div>
 <div class="card"><div id="budStatus"></div><div id="budEdit"></div></div>
 <div class="card" id="fixed"></div>
@@ -408,7 +469,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 </div>
 <div id="reps"></div>
 </div>
-<div class="card">
+<div class="card" id="fixReviewBox">
 <div class="chead"><span class="ico aigrad">✦</span><span class="ct">固定費の見直し</span><span class="cr">数か月に1回がおすすめ</span></div>
 <button class="ghost" onclick="fixReview()">AIに固定費を見直してもらう</button>
 <div id="fixres"></div>
@@ -543,6 +604,7 @@ function head(color,icon,title,right){return '<div class="chead"><span class="ic
 
 function tab(t){
   TAB=t;
+  if(t==='ask')viewPlan('summary');
   ['home','rec','ask','rep'].forEach(function(x){$('tab-'+x).style.display=x===t?'':'none';$('tb-'+x).className=x===t?'on':'';});
   $('ttl').textContent={home:'個人やりくり',rec:'記録',ask:'見通し',rep:'レポート'}[t];
   window.scrollTo(0,0);
@@ -700,7 +762,7 @@ function insMove(n){
 function insOpen(i){
   const action=insightRows[i]?.action;if(!action)return;
   if(action.cat){openCategory(action.cat,action.group);return;}
-  if(action.tab)tab(action.tab);
+  if(action.tab){tab(action.tab);if(action.tab==='ask')viewPlan('chat');}
   const target=action.id?$(action.id):action.tab==='rec'?$('list'):null;
   if(target){
     const details=target.closest('details');if(details)details.open=true;
@@ -1760,7 +1822,7 @@ function planHome(){
     if(next.after!=null)h+='<div class="rs">ほかに入出金がなければ、引き落とし後は <b style="color:var(--text)">'+yen(next.after)+'</b></div>';
   }else h+=planLink('カードの予定を確認','内訳を見る',"jumpHome('cardbill')");
   const olive=entries.find(r=>r.key==='olive');
-  if(olive&&olive.used!==olive.amount)h+=planLink('Oliveの利用額と予定額の差',yen(Math.abs(olive.used-olive.amount)),"tab('ask')");
+  if(olive&&olive.used!==olive.amount)h+=planLink('Oliveの利用額と予定額の差',yen(Math.abs(olive.used-olive.amount)),"showOliveDiff()");
   const n=(D.取引||[]).filter(x=>x.区分==='やりくり'&&x.カテゴリ==='未分類').length;
   if(n)h+=planLink('未分類の明細',n+'件',"openCategory('未分類',false)");
   return h;
@@ -1768,29 +1830,70 @@ function planHome(){
 function jumpHome(id){
   tab('home');requestAnimationFrame(()=>requestAnimationFrame(()=>$(id).scrollIntoView({behavior:'smooth',block:'center'})));
 }
+function viewPlan(mode){
+  ['summary','trial','chat'].forEach(key=>{
+    $('view-'+key).hidden=key!==mode;
+    $('switch-'+key).setAttribute('aria-pressed',String(key===mode));
+  });
+}
+function reviewAt(id){
+  tab('rep');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>$(id).scrollIntoView({block:'start'})));
+}
+function fact(label,value,warn){
+  return '<div class="planFact"><span>'+esc(label)+'</span><b'+(warn?' class="loss"':'')+'>'+esc(value)+'</b></div>';
+}
+function balanceFact(label,v){
+  return v==null?'':fact(label+(v<0?'の不足額':'の残高'),yen(Math.abs(v)),v<0);
+}
+function focusBalance(label,amount,note){
+  return '<div class="fcHero '+(amount==null?'neutral':amount<0?'warn':'')+'">'+esc(label)+
+    '<strong>'+(amount==null?'未入力':yen(Math.abs(amount)))+'</strong><div class="fcHint">'+esc(note)+'</div></div>';
+}
 function forecastHTML(){
   const {entries,base,other,planned,total}=forecastData(),p=ledgerPeriod();
-  const fact=(title,value,neg)=>'<div class="planFact"><span>'+esc(title)+'</span><b'+(neg?' class="up"':'')+'>'+esc(value)+'</b></div>';
-  let h=head('var(--blue)','¥','引き落とし後の残高','<button class="txtbtn" onclick="jumpHome(\'cardbill\')">予定を編集 ›</button>');
-  if(base===null)return h+'<div class="rs">個人口座の残高を入力すると計算できます。</div>';
-  h+=fact('今の個人口座',yen(D.実残高));
-  if(planned?.引かれる>0)h+=fact(p.month+'の残りの予定を引いた後',yen(base),base<0);
-  h+='<div class="billHint">ここからは日付が分かるカードだけを順に引きます。今後の入金やその他の支出は含みません。</div>';
+  let h='<div class="fcHead">個人口座の見通し<button class="txtbtn" onclick="jumpHome(\'cardbill\')">予定を編集 ›</button></div>';
+  const current=Number(planned?.引かれる)||0;
+  const first=entries.find(r=>r.after<0);
+  if(base===null){
+    h+=focusBalance('個人口座の残高',null,'残高を入力すると、支払い後の残高が分かります。')+planLink('口座の残高','入力する',"jumpHome('bank')");
+  }else if(current>0&&base<0){
+    h+=focusBalance(p.month+'の予定分を引くと不足',base,'今の残高から '+yen(current)+' を引いた試算です。');
+  }else if(first){
+    h+=focusBalance(first.day+'の支払い後に不足する見込み',first.after,'入金がない場合の試算です。'+(first.key==='olive'?'Oliveは未確定です。':''));
+  }else if(entries.length||current>0){
+    const last=entries[entries.length-1];
+    h+=focusBalance((last?last.day:p.month)+'の支払い後に残る見込み',last?last.after:base,'日付未定のカードは含みません。');
+  }else h+=focusBalance('現在の口座残高',base,'日付が決まった支払いはありません。');
+  if(base!==null&&(entries.length||current>0))h+=fact('現在の口座残高',yen(D.実残高));
+  if(current>0)h+=fact(p.month+'の残りの支払い',yen(current))+balanceFact('今月分を引いた後',base);
+  h+='<div class="fcSection">'+esc(p.next)+'の支払い予定</div><div class="fcHint">日付順に引いた試算です。これからの入金やほかの支出は含みません。</div>';
   entries.forEach(r=>{
-    h+='<div class="billPane '+(r.after<0?'future':'following')+'"><div class="billLabel">'+r.day+'　'+esc(r.name)+(r.key==='olive'?'（未確定）':'')+'</div>'+
-      fact('引き落とし予定',yen(r.amount))+fact(r.after<0?'この時点で不足':'引き落とし後',yen(Math.abs(r.after)),r.after<0)+'</div>';
+    h+='<div class="fcRow"><div class="fcStatus"><span class="fcDate">'+esc(r.day)+'</span><em>'+(r.key==='olive'?'未確定':'登録済みの予定')+'</em></div>'+
+      '<div class="fcLine"><span>'+esc(r.name)+'</span><b>−'+yen(r.amount)+'</b></div>'+balanceFact('支払い後',r.after)+'</div>';
   });
-  if(!entries.length)h+='<p class="rs">'+esc(p.next)+'の引き落とし日はまだ登録されていません。</p>';
-  if(other)h+=fact('日付未確認など・上の計算外',yen(other));
-  if(total!=null)h+=fact(p.next+'以降の目安を全て引いた場合',yen(base-total),base<total);
+  if(!entries.length)h+='<p class="fcHint">引き落とし日の登録はまだありません。</p>';
+  if(other){
+    h+='<details class="fcMore"><summary>日付未定・複数回分<b>'+yen(other)+'</b></summary>'+
+      upcomingBills().rows.filter(r=>!r.date&&r.amount).map(r=>fact(r.name+(r.multi?'（複数回）':'（利用額）'),yen(r.amount))).join('')+
+      '<div class="fcHint">日付ごとの残高には含めていません。</div></details>';
+  }
+  if(total!=null){
+    h+='<div class="fcSection">'+esc(p.next)+'以降の目安</div>'+fact(other?'日付未定分などを含む合計':'支払い合計',yen(total))+balanceFact('すべて引いた場合',base===null?null:base-total);
+  }
   const r=entries.find(x=>x.key==='olive');
   if(r&&r.amount!==r.used){
-    h+='<details class="billDetails" open><summary>Oliveの差額<span>'+yen(Math.abs(r.used-r.amount))+'</span></summary>'+
+    h+='<details id="oliveDiff" class="fcMore"><summary>Oliveの差額<b>'+yen(Math.abs(r.used-r.amount))+'</b></summary>'+
        fact(p.month+'の利用記録',yen(r.used))+fact(r.day+'の未確定額',yen(r.amount))+
-       '<div class="billHint">利用通知と請求明細は反映時期が異なります。差額を支出に追加せず、カード会社の明細と照合してください。</div>'+
+       '<div class="fcHint">利用通知と請求明細は反映時期が異なります。差額は追加で計上せず、カード会社の明細と照合してください。</div>'+
        '<button class="txtbtn" onclick="oliveRows()">Oliveの利用記録を見る ›</button></details>';
   }
   return h;
+}
+function showOliveDiff(){
+  tab('ask');
+  const diff=$('oliveDiff');
+  if(diff){diff.open=true;requestAnimationFrame(()=>requestAnimationFrame(()=>diff.scrollIntoView({block:'center'})));}
 }
 function oliveRows(){
   const rows=[];(D.取引||[]).forEach((t,i)=>{if(t.区分!=='調整'&&payName(t).startsWith('Olive'))rows.push(txRow(t,i,true));});
@@ -1813,9 +1916,10 @@ function simulateBuy(){
 /* ---- 相談タブ ---- */
 function buy(){
   var a=$('bamt').value,n=$('bname').value.trim(),w=$('bway').value;
-  if(!(Number(a)>0)){alert('金額を入れてください');return;}
+  if(!Number.isSafeInteger(Number(a))||Number(a)<=0){alert('1円以上の整数を入れてください');return;}
   $('bres').innerHTML='<div class="rs" style="margin-top:12px">計算中…</div>';
   call('apiBuy',[K,a,n,w],function(j){
+    if(a!==$('bamt').value||w!==$('bway').value||n!==$('bname').value.trim())return;
     var R=JSON.parse(j);
     var c={'OK':'var(--green)','待つ':'var(--orange)','NG':'var(--red)'}[R.判定]||'var(--sub)';
     var l={'OK':'買ってOK','待つ':'今は待つ','NG':'やめておく'}[R.判定]||R.判定;
